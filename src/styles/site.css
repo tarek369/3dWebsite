@@ -76,3 +76,4 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
  .live :is([data-scene=time],[data-scene=below],[data-scene=decide]) :is(a,button,input,[tabindex]){scroll-margin-top:calc(44svh + 40px);scroll-margin-bottom:24px}
 }
 @media(max-width:800px) and (min-height:560px) and (prefers-reduced-motion:reduce){.live #city{transition:none}}
+[data-out=streets]:empty{display:none}

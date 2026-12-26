@@ -9,7 +9,7 @@ const WEEKEND = [.14, .1, .07, .05, .05, .07, .12, .2, .3, .42, .54, .62, .66, .
 export function demand(hour, weekend = false) { const t = weekend ? WEEKEND : WORKDAY, i = Math.floor(hour) % 24, f = hour - Math.floor(hour); return t[i] + (t[(i + 1) % 24] - t[i]) * f; }
 
 const turnOf = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }; // left is positive
-function path(pts, extra) {
+export function path(pts, extra) {
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   return { pts, cum, len: cum[cum.length - 1], cars: [], ...extra };
 }
@@ -18,6 +18,7 @@ export function along(p, s, out) {
   const [a, b] = [p.pts[i - 1], p.pts[i]], l = p.cum[i] - p.cum[i - 1] || 1, t = (s - p.cum[i - 1]) / l;
   out.x = a[0] + (b[0] - a[0]) * t; out.y = a[1] + (b[1] - a[1]) * t; out.dx = (b[0] - a[0]) / l; out.dy = (b[1] - a[1]) / l; return out;
 }
+export const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = [r[i], r[j]]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 /** The street line moved sideways into its lane, and cut back from the junctions at both ends. */
 function shift(pts, off, cut0, cut1) {
   const line = path(pts), out = [], q = {}, stops = [cut0, ...line.cum.filter((c) => c > cut0 + .5 && c < line.len - cut1 - .5), line.len - cut1];
@@ -69,6 +70,7 @@ export function network(data) {
   return { nodes, edges, paths, groups, sources: edges.filter((e) => !nodes[e.from].in.length), metres: edges.reduce((s, e) => s + e.lanes.reduce((t, l) => t + l.len, 0), 0) };
 }
 
+const q0 = {};
 export class Traffic {
   constructor(data, { max = 500, seed = 11 } = {}) {
     this.net = network(data); this.max = max; this.time = 0; this.cars = []; this.level = 0; let s = seed; this.rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -79,15 +81,16 @@ export class Traffic {
   get target() { return Math.round(this.max * this.level); }
   green(e, slack = 0) { const g = e.signal; if (g.single) return true; const t = (this.time + g.offset + slack) % CYCLE, half = CYCLE * .58; return e.phase ? t > half + AMBER && t < CYCLE - AMBER : t < half - AMBER; }
   pickNext(lane) {
-    if (!lane.next.length) return null;
+    const ways = lane.next.filter((l) => !l.to.edge.shut); if (!ways.length) return null;
     // Bigger streets and straight on are likelier; full streets are avoided.
-    const w = lane.next.map((l) => l.to.edge.rank ** 2 * (Math.abs(l.turn) < .5 ? 2.2 : 1) / (1 + (l.to.cars.length * 16 / l.to.len) ** 3) + 1e-4); let r = this.rnd() * w.reduce((a, b) => a + b, 0);
-    return lane.next[w.findIndex((v) => (r -= v) <= 0)] ?? lane.next[0];
+    const w = ways.map((l) => l.to.edge.rank ** 2 * (Math.abs(l.turn) < .5 ? 2.2 : 1) / (1 + (l.to.cars.length * 16 / l.to.len) ** 3) + 1e-4); let r = this.rnd() * w.reduce((a, b) => a + b, 0);
+    return ways[w.findIndex((v) => (r -= v) <= 0)] ?? ways[0];
   }
   spawn(anywhere) {
     let lane, s = 0;
     if (!anywhere && this.net.sources.length) { const e = this.net.sources[Math.floor(this.rnd() * this.net.sources.length)]; lane = e.lanes[Math.floor(this.rnd() * e.count)]; }
     else { const r = this.rnd() * this.total; let i = this.steps.findIndex((v) => v >= r); lane = this.lanes[Math.max(0, i)]; s = this.rnd() * (lane.len - 4); }
+    if (lane.edge.shut) return false;
     let k = lane.cars.findIndex((c) => c.s < s); if (k < 0) k = lane.cars.length;
     const front = lane.cars[k - 1], back = lane.cars[k]; if ((front && front.s - s < 11) || (back && s - back.s < 14)) return false;
     const car = { path: lane, s, v: lane.v * (front && front.s - s < 25 ? .3 : .7), next: this.pickNext(lane), wait: 0, size: 0, gone: false, keen: .85 + this.rnd() * .3, look: this.rnd() };
@@ -99,6 +102,7 @@ export class Traffic {
     const e = link.edge, n = link.node, room = link.to.cars.at(-1);
     if (room && room.s < LENGTH + 2.5 && room.v < 1.5 && car.wait < 30) return false;
     if (e.signal) { if (!this.green(e)) return false; }
+    if (car.wait < 40 && this.life?.tramAt(n)) return false;
     if (n.in.length < 2) return true;
     if (car.wait < 25) for (const u of n.users) if (u !== e && Math.abs(Math.sin(u.a1 - e.a1)) > .4) return false;
     if (e.signal || n.group >= 0) return true;
@@ -107,6 +111,14 @@ export class Traffic {
       for (const l of o.lanes) { const f = l.cars[0]; if (f && f.v > 1 && (l.len - f.s) / f.v < 2.6) return false; }
     }
     return true;
+  }
+  /** Close the streets under a proposed building. Traffic finds other ways; returns the closed stretches. */
+  setBlock(ring, touches) {
+    const { edges, nodes } = this.net; let n = 0; for (const e of edges) { e.closed = !!ring && e.lanes.some((l) => l.pts.some((p, i) => i && touches(l.pts[i - 1], p, ring))); e.shut = e.closed; e.shutAhead = false; if (e.closed) n++; }
+    // Streets that lead only to a closed street are avoided too.
+    for (let more = n > 0; more;) { more = false; for (const e of edges) if (!e.shut && e.next.length && e.next.every((o) => o.shut)) { e.shut = e.shutAhead = more = true; } }
+    for (const c of this.cars) { const e = c.path.edge; if ((c.path.link ? c.path.to.edge : e).closed) c.gone = true; else if (!c.path.link && c.next?.to.edge.shut) { c.next = this.pickNext(c.path); c.go = false; } }
+    this.life?.setBlock(ring); return edges.filter((e) => e.closed);
   }
   step(dt) {
     this.time += dt; const moved = [];
@@ -121,6 +133,9 @@ export class Traffic {
           else if (!p.link && nx.to.cars.length) { const g = nx.to.cars.at(-1); gap = left + nx.len + g.s - LENGTH; lead = g.v; }
           if (!p.link && left < 45 && !c.go) { if (!this.clear(c, nx, left)) { hold = true; const d = left - .5; if (d < gap) { gap = d; lead = 0; } } else if (left < Math.max(2, c.v * c.v / 7)) c.go = true; }
         }
+        if (p.stops) for (const st of p.stops) { const d = st.at - c.s; if (st.x.inside && d > -.5 && d < gap && d > c.v * c.v / 14 - .5) { gap = d + .5; lead = 0; } }
+        if (this.life && (p.rail || (p.link && p.node.rail))) { along(p, c.s, q0); const d = this.life.behindTram(q0); if (d < gap) { gap = d; lead = 0; } }
+        if (!nx && p.edge.shutAhead && left < 25) c.gone = true;
         if (nx && nx.v < want) want = Math.min(want, Math.sqrt(nx.v * nx.v + 3.6 * left));
         const safe = 1.6 + Math.max(0, c.v * 1.15 + c.v * (c.v - lead) / 4.6), a = 2 * (1 - (c.v / want) ** 4 - (gap < .2 ? 25 : (safe / gap) ** 2));
         c.v = Math.max(0, c.v + Math.max(-8, a) * dt); if (k && c.s + c.v * dt > q[k - 1].s - LENGTH) c.v = 0;
@@ -137,6 +152,7 @@ export class Traffic {
       c.s -= p.len; c.path = nx; c.go = false; nx.cars.push(c); if (nx.link) nx.node.users.push(nx.edge); else c.next = this.pickNext(nx);
     }
     if (moved.length) this.cars = this.cars.filter((c) => !c.out);
+    this.life?.step(dt);
     const live = this.cars.length, aim = this.target;
     if (live < aim) for (let i = Math.min(12, aim - live); i > 0; i--) this.spawn(aim - live > aim * .08 || this.rnd() < .3);
     else if (live > aim * 1.04 + 2) for (let i = Math.min(12, live - aim); i > 0; i--) this.cars[Math.floor(this.rnd() * live)].gone = true;

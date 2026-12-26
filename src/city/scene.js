@@ -28,7 +28,7 @@ float blockShadow(vec3 n){
   return (t1>max(t0,.3)) ? 1. : 0.;
 }`;
 const CUT = {
-  solid: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
+  solid: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', tram: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
   points: 'if(sweep()<60.)discard;', block: 'if(gl_FragCoord.x<uWipe*uWidth)discard;', below: 'if(!inLens())discard;', none: '',
 };
 function patch(m, cut, lit = false) {
@@ -51,7 +51,7 @@ vP=(modelMatrix*vec4(position,1.)).xyz;
         reflectedLight.indirectDiffuse*=ao;
         float bs=blockShadow(wn); vec3 lost=reflectedLight.directDiffuse*bs; reflectedLight.directDiffuse-=lost;
         reflectedLight.indirectDiffuse+=uAccent*dot(lost,vec3(.45))*uDirect;`)
-      .replace('#include <emissivemap_fragment>', cut !== 'solid' ? '' : `
+      .replace('#include <emissivemap_fragment>', cut === 'tram' ? 'if(vP.y>1.7&&vP.y<3.1&&abs(wn.y)<.3){ diffuseColor.rgb*=.22; totalEmissiveRadiance+=vec3(1.,.8,.55)*uNight*.75; }' : cut !== 'solid' ? '' : `
         if(uNight>0.&&abs(wn.y)<.3&&vP.y>1.5){ vec2 g=vec2(dot(vP.xz,normalize(vec2(-wn.z,wn.x)+1e-5))/3.4,vP.y/3.3),id=floor(g),c=fract(g);
           float r=fract(sin(dot(id+floor(vP.xz/40.),vec2(12.99,78.23)))*43758.5), far=distance(vP,cameraPosition);
           float win=step(.28,c.x)*step(c.x,.72)*step(.3,c.y)*step(c.y,.78)*step(.72,r);
@@ -126,7 +126,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   const hemi = new T.HemisphereLight(0x9cc0e6, 0x2a3a4c, 2); scene.add(sun, sun.target, hemi);
 
   // Traffic: one instanced car body, and one instanced patch of light per car that shares the same positions.
-  let traffic = null, cars, glow, moveCars = () => {};
+  let traffic = null, cars, glow, crowd, closed, moveCars = () => {};
   const addTraffic = (sim) => {
     const N = sim.max, t = [], quad = (...p) => { for (const i of [0, 1, 2, 0, 2, 3]) t.push(...p[i]); };
     const hull = (x0, x1, y0, y1, w, x2 = x0, x3 = x1, w2 = w) => { // a box that may taper towards the roof
@@ -149,9 +149,25 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
           #include <colorspace_fragment>
         }` }), N);
     glow.instanceMatrix = cars.instanceMatrix; glow.renderOrder = 3;
+    // People, cyclists and tram cars: one instanced shape each.
+    const shape = (n, fill, build, colours) => {
+      t.length = 0; build(); const o = new T.InstancedMesh(geometry(t), patch(lambert(0xffffff, { side: T.DoubleSide }), fill, true), n); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.receiveShadow = true; o.frustumCulled = false;
+      const c = colours.map((v) => new T.Color(v)); for (let i = 0; i < n; i++) o.setColorAt(i, c[i % c.length]); scene.add(o); return o;
+    };
+    const life = sim.life; crowd = life && {
+      walk: shape(life.max.walk, 'cars', () => { hull(-.3, .3, 0, 1.5, .4, -.2, .2, .3); hull(-.22, .22, 1.55, 2, .2); }, ['#f1f5f9', '#b9c8d8', '#7e93ab', '#d9c9b4', '#4d6078']),
+      bike: shape(life.max.bike, 'cars', () => { hull(-1.1, 1.1, .1, .9, .12); hull(-.35, .35, .9, 2.1, .4, 0, .4, .25); }, ['#7fe0c0', '#e6f7f1', '#5fb99c']),
+      tram: shape(life.maxTrams * 3, 'tram', () => { hull(-4.8, 4.8, .3, 3.5, 1.35, -4.8, 4.8, 1.2); }, ['#f4f7fa']),
+    };
     for (const m of [cars, glow]) { m.frustumCulled = false; scene.add(m); } cars.receiveShadow = true;
     const q = {}, m = cars.instanceMatrix.array;
+    const put = (a, o, x, y, dx, dy, z, up = .1) => { a[o] = dx * z; a[o + 1] = 0; a[o + 2] = -dy * z; a[o + 4] = 0; a[o + 5] = z; a[o + 6] = 0; a[o + 8] = dy * z; a[o + 9] = 0; a[o + 10] = dx * z; a[o + 12] = x; a[o + 13] = up; a[o + 14] = -y; a[o + 15] = 1; };
+    const moveCrowd = () => {
+      for (const [k, scale] of [['walk', 1.35], ['bike', 1.35]]) { const a = crowd[k].instanceMatrix.array, list = life.who[k], n = Math.min(list.length, life.max[k]); for (let i = 0; i < n; i++) { const p = list[i]; along(p.path, p.s, q); put(a, i * 16, q.x + q.dy * p.side * p.dir, q.y - q.dx * p.side * p.dir, q.dx * p.dir, q.dy * p.dir, scale * Math.max(.01, p.size)); } crowd[k].count = n; crowd[k].instanceMatrix.needsUpdate = true; }
+      let n = 0; const a = crowd.tram.instanceMatrix.array; for (const t of life.trams) for (const p of t.at) if (p.on && n < life.maxTrams * 3) put(a, n++ * 16, p.x, p.y, p.dx, p.dy, Math.max(.01, t.size), .2); crowd.tram.count = n; crowd.tram.instanceMatrix.needsUpdate = true;
+    };
     moveCars = () => {
+      if (crowd) moveCrowd();
       const n = Math.min(N, sim.cars.length);
       for (let i = 0, o = 0; i < n; i++, o += 16) {
         const c = sim.cars[i], z = Math.max(.01, c.size); along(c.path, c.s, q); c.yaw ??= Math.atan2(q.dy, q.dx); // turn the body smoothly
@@ -160,10 +176,17 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       }
       cars.count = glow.count = n; cars.instanceMatrix.needsUpdate = speed.needsUpdate = true;
     };
-    traffic = sim; api.traffic = sim; api.showTraffic = (on) => { cars.count = glow.count = on ? Math.min(N, sim.cars.length) : 0; }; moveCars();
+    traffic = sim; api.traffic = sim; api.showTraffic = (on) => { cars.count = glow.count = on ? Math.min(N, sim.cars.length) : 0; if (crowd) for (const k in crowd) crowd[k].visible = on; }; moveCars();
   };
 
-  const api = { addTraffic, city, cam, canvas, renderer, dirty: true, snowing: false, U };
+  /** Paint the streets closed by the proposed building. */
+  const showClosed = (edges) => {
+    if (closed) { scene.remove(closed); closed.geometry.dispose(); closed = null; } if (!edges.length) return;
+    const t = []; for (const e of edges) ribbon(e.pts, e.count * 3.1 + 1.5, .35, t); closed = new T.Mesh(geometry(t), closedPaint); closed.frustumCulled = false; closed.renderOrder = 2; scene.add(closed);
+  };
+  const closedPaint = patch(new T.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), 'block');
+
+  const api = { addTraffic, showClosed, city, cam, canvas, renderer, dirty: true, snowing: false, U };
   const col = (h) => new T.Color(h);
   api.setLight = ({ alt, az }, weather) => {
     const day = smooth(-6, 14, alt), up = smooth(-.8, 2.5, alt), warm = 1 - smooth(3, 28, alt), veil = { clear: 0, overcast: .92, snow: .85, fog: .8 }[weather] ?? 0;

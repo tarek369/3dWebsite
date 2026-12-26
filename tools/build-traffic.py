@@ -1,12 +1,12 @@
 """Turn the street, signal and crossing extracts into public/city/traffic.json: a small road graph for the traffic illustration.
 
 Usage: python3 tools/build-traffic.py <folder with segment.json and infrastructure.json from tools/fetch-overture.py>
-One-way streets, banned turns, traffic signals and crossings are real OpenStreetMap data. Lane counts and signal timing are not
+One-way streets, banned turns, traffic signals, tram stops and paths are real OpenStreetMap data. Lane counts and signal timing are not
 in the data, so they are estimated here and in src/city/traffic.js. Units are 0.2 m; +x is east, +y is north. Needs: shapely.
 """
 import json, math, sys
 from collections import Counter, defaultdict
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, box as shapely_box
 from shapely.ops import substring
 from shapely.strtree import STRtree
 
@@ -117,12 +117,64 @@ for r, _ in streets:
         c, to = t['sequence'][0]['connector_id'], t['sequence'][0]['segment_id']
         bans += [[i, j] for i, a in enumerate(raw) for j, b in enumerate(raw) if a[5] == r['id'] and b[5] == to and c in a[:2] and c in b[:2]]
 
-lines = [LineString(e[4]) for e in raw]; tree = STRtree(lines); cross = {}
-for p in points('crossing'):
-    i = tree.nearest(p)
-    if lines[i].distance(p) < 4:
-        s = lines[i].project(p)
-        if 6 < s < lines[i].length - 6 and all(abs(s - q) > 8 for q in cross.get(i, [])): cross.setdefault(int(i), []).append(round(s, 1))
+lines = [LineString(e[4]) for e in raw]; tree = STRtree(lines)
+
+
+# Trams run on their own one-way tracks and stop at the mapped stops. People and cyclists walk a two-way path network.
+def cut(rows, two_way):
+    """Pieces between shared connectors: [from, to, points]."""
+    n = Counter(c['connector_id'] for r in rows for c in r['connectors']); out = []
+    for r in rows:
+        line = LineString([xy(c) for c in r['geometry']['coordinates']])
+        at = [c for c in sorted(r['connectors'], key=lambda c: c['at']) if n[c['connector_id']] > 1 or c['at'] in (0, 1)]
+        for p, q in zip(at, at[1:]):
+            l = substring(line, p['at'], q['at'], normalized=True)
+            if l.length > 1: out.append([p['connector_id'], q['connector_id'], list(l.coords)])
+    return out
+
+
+def compact(pieces):
+    """Number the nodes, after dropping islands shorter than 250 m."""
+    link = defaultdict(list)
+    for e in pieces: link[e[0]].append(e); link[e[1]].append(e)
+    seen, keep = set(), []
+    for n in link:
+        if n in seen: continue
+        todo, part = [n], {}
+        while todo:
+            m = todo.pop()
+            if m in seen: continue
+            seen.add(m)
+            for e in link[m]: part[id(e)] = e; todo += e[:2]
+        if sum(LineString(e[2]).length for e in part.values()) > 250: keep += part.values()
+    no = {n: i for i, n in enumerate(dict.fromkeys(n for e in keep for n in e[:2]))}
+    return [[no[e[0]], no[e[1]], LineString(e[2]).simplify(.4)] for e in keep], len(no)
+
+
+segments = [r for r in load('segment') if r['geometry']['type'] == 'LineString' and not any((v['value'] or 0) < 0 for v in r['level_rules'] or [])]
+inside = lambda r: any(-900 < x < 1150 and -760 < y < 820 for x, y in map(xy, r['geometry']['coordinates']))
+tram = []
+for a, b, p in cut([r for r in segments if r['class'] == 'tram'], False):
+    l = LineString(p).intersection(shapely_box(-1500, -1200, 1900, 1300))
+    for k, q in enumerate(sorted(getattr(l, 'geoms', [l]), key=lambda g: LineString(p).project(Point(g.coords[0])))):
+        if q.length > 1: whole = q.length > LineString(p).length - 1; tram.append([a if whole or q.distance(Point(p[0])) < 1 else f'{a}{b}{k}', b if whole or q.distance(Point(p[-1])) < 1 else f'{b}{a}{k}', q.simplify(.3)])
+tram_no = {n: i for i, n in enumerate(dict.fromkeys(n for t in tram for n in t[:2]))}
+halts = points('stop_position')
+tram = [[tram_no[a], tram_no[b], l, sorted(round(l.project(h), 1) for h in halts if l.distance(h) < 2.5)] for a, b, l in tram]
+walk, walk_n = compact(cut([r for r in segments if r['class'] in ('footway', 'pedestrian', 'path', 'living_street') and inside(r)], True))
+bike, bike_n = compact(cut([r for r in segments if r['class'] == 'cycleway' and inside(r)], True))
+
+
+def meets(paths):
+    """Where a path crosses a street: [path, metres along it, street, metres along that]."""
+    out = []
+    for i, (_, _, l) in enumerate(paths):
+        for j in tree.query(l):
+            if raw[j][2] < 2: continue
+            x = l.intersection(lines[j])
+            for p in getattr(x, 'geoms', [x]):
+                if p.geom_type == 'Point': out.append([i, round(l.project(p), 1), int(j), round(lines[j].project(p), 1)])
+    return out
 
 
 def pack(c):
@@ -131,8 +183,12 @@ def pack(c):
     return out
 
 
-# edges: [from, to, rank, one-way, x0, y0, dx, dy, ...]; signals: node to controller; bans: [edge, edge] turns; crossings: edge to metres along it
-json.dump({'unit': UNIT, 'source': 'Overture Maps 2026-12-16.0', 'nodes': len(ids), 'signals': control, 'bans': bans, 'crossings': cross,
+# edges: [from, to, rank, one-way, x0, y0, dx, dy, ...]; signals: node to controller; bans: [edge, edge] turns
+# tram: [from, to, [stops], x0, y0, ...]; walk and bike: paths [from, to, x0, y0, ...] and the places where they cross a street
+json.dump({'unit': UNIT, 'source': 'Overture Maps 2026-12-16.0', 'nodes': len(ids), 'signals': control, 'bans': bans, 'tram': {'nodes': len(tram_no), 'edges': [[a, b, h, *pack(l.coords)] for a, b, l, h in tram]},
+           'walk': {'nodes': walk_n, 'edges': [[a, b, *pack(l.coords)] for a, b, l in walk], 'cross': meets(walk)},
+           'bike': {'nodes': bike_n, 'edges': [[a, b, *pack(l.coords)] for a, b, l in bike], 'cross': meets(bike)},
            'edges': [[ids[e[0]], ids[e[1]], e[2], e[3], *pack(l.simplify(.3).coords)] for e, l in zip(raw, lines)]},
           open('public/city/traffic.json', 'w'), separators=(',', ':'))
-print(len(raw), 'edges', len(ids), 'nodes', round(sum(l.length for l in lines)), 'm,', len(names), 'signal groups over', len(lit), 'nodes,', len(bans), 'bans,', sum(map(len, cross.values())), 'crossings; one-way', sum(e[3] for e in raw))
+print(len(raw), 'edges', len(ids), 'nodes', round(sum(l.length for l in lines)), 'm,', len(names), 'signal groups over', len(lit), 'nodes,', len(bans), 'bans,', 'one-way', sum(e[3] for e in raw))
+print('tram', len(tram), 'pieces,', sum(len(t[3]) for t in tram), 'stops; walk', len(walk), round(sum(w[2].length for w in walk)), 'm,', len(meets(walk)), 'street crossings; bike', len(bike), round(sum(w[2].length for w in bike)), 'm,', len(meets(bike)), 'street crossings')

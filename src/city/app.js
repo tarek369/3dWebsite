@@ -25,7 +25,7 @@ const POSES = {
   proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [-.13, 0] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
 };
-let demand, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false;
+let demand, touches, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false, routeKey = 'null';
 const sections = $$('[data-scene]');
 const months = new Intl.DateTimeFormat(S.lang === 'et' ? 'et-EE' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dateText = () => months.format(Date.UTC(st.date.y, st.date.m - 1, st.date.d));
@@ -46,14 +46,20 @@ function light() { const sun = readouts(); city?.setLight(sun, st.weather); busy
 /** Traffic volume follows the chosen hour and day. When traffic is paused, the cars are placed for that hour and stand still. */
 function busy() {
   const t = city?.traffic; if (!t) return; const { y, m, d } = st.date, day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  t.setLevel(demand(st.hour, day === 0 || day === 6)); if (!st.traffic) { for (let i = 0; i < 60; i++) t.step(.05); city.drive(.001); }
+  t.setLevel(demand(st.hour, day === 0 || day === 6)); t.life.setLevel(st.hour, m, st.weather); if (!st.traffic) { for (let i = 0; i < 60; i++) t.step(.05); city.drive(.001); }
 }
 async function addTraffic() {
   try {
-    const [m, data] = await Promise.all([import('./traffic.js'), fetch((root.dataset.base || '/') + 'city/traffic.json').then((r) => r.json())]);
-    demand = m.demand; const weak = small.matches || (navigator.hardwareConcurrency || 8) <= 4, sim = new m.Traffic(data, { max: small.matches ? 240 : weak ? 420 : 700 });
-    city.traffic = sim; busy(); sim.populate(); for (let i = 0; i < 100; i++) sim.step(.05); city.addTraffic(sim); pace(); wake();
+    const [m, l, data] = await Promise.all([import('./traffic.js'), import('./life.js'), fetch((root.dataset.base || '/') + 'city/traffic.json').then((r) => r.json())]);
+    demand = m.demand; touches = l.touches; const weak = small.matches || (navigator.hardwareConcurrency || 8) <= 4, sim = new m.Traffic(data, { max: small.matches ? 240 : weak ? 420 : 700 });
+    sim.life = new l.Life(data, sim, small.matches ? { people: 160, bikes: 24, trams: 6 } : { people: weak ? 320 : 600, bikes: weak ? 40 : 70, trams: 9 });
+    city.traffic = sim; busy(); sim.populate(); sim.life.populate(); for (let i = 0; i < 100; i++) sim.step(.05); city.addTraffic(sim); pace(); reroute(); wake();
   } catch (e) { console.info('Traffic not started:', e.message); }
+}
+/** Traffic goes around the proposed building when it stands on a street. */
+function reroute() {
+  const t = city?.traffic; if (!t) return; const ring = scene === 'decide' ? geo.blockRing(st.block) : null, key = JSON.stringify(ring); if (key === routeKey) return; routeKey = key;
+  const shut = t.setBlock(ring, touches); city.showClosed(shut); out('streets', shut.length ? S.reroute : ''); if (!st.traffic) { for (let i = 0; i < 40; i++) t.step(.05); city.drive(.001); }
 }
 /** Show whether traffic is moving on every control that starts or stops it. */
 function pace() { const ready = !!city?.traffic, b = $('#traffic'); b.textContent = st.traffic ? S.pause : S.play; b.parentElement.hidden = !(ready && live); $('#traffic2').checked = st.traffic; }
@@ -74,7 +80,7 @@ function proposal() {
   $$('[data-block]').forEach((e) => { e.value = st.block[e.dataset.block]; });
   if (city) {
     const on = scene === 'decide'; city.setBlock(on ? st.block : null, on ? st.wipe : 0); city.setPin(on && !st.view ? WINDOW.p : null);
-    const w = $('#wipe'); w.style.left = st.wipe * 100 + '%'; w.hidden = !(on && st.wipe > 0 && st.wipe < 1);
+    reroute(); const w = $('#wipe'); w.style.left = st.wipe * 100 + '%'; w.hidden = !(on && st.wipe > 0 && st.wipe < 1);
     const [a, b] = windowSun(); out('before', hm(a)); out('after', hm(b)); out('verdict', !a ? S.none : a === b ? S.same : S.less.replace('777', a - b));
   }
   wake();
@@ -125,7 +131,7 @@ function frame(t) {
   if (driving) city.drive(gap / 1000);
   city.render(snowing ? dt : 0); doors(); idle30 = !moving && !snowing;
   // Lower the resolution and the number of cars if this device cannot keep up.
-  if (pulse > 5 && pulse < 400) { frames++; slow += pulse; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); if (city.traffic) city.traffic.max = Math.max(80, Math.round(city.traffic.max * .75)); } } }
+  if (pulse > 5 && pulse < 400) { frames++; slow += pulse; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); if (city.traffic) city.traffic.max = Math.max(80, Math.round(city.traffic.max * .75)); if (city.traffic) for (const k of ['walk', 'bike']) city.traffic.life.max[k] = Math.round(city.traffic.life.max[k] * .75); } } }
   if (moving || snowing || driving) wake(); else frames = slow = 0;
 }
 function wake() { if (live && !raf && !document.hidden) raf = requestAnimationFrame((t) => { if (t - last > 400) last = beat = t - 16; frame(t); }); }

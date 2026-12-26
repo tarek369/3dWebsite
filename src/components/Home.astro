@@ -7,7 +7,7 @@ import { services } from '../content/services.js';
 const { lang } = Astro.props, t = home[lang], pre = lang === 'et' ? '/et' : '';
 const dial = Array.from({ length: 24 }, (_, h) => { const a = (h - 12) * 15 * Math.PI / 180, l = h % 6 ? 6 : 12; return [120 + Math.sin(a) * 74, 120 - Math.cos(a) * 74, 120 + Math.sin(a) * (74 - l), 120 - Math.cos(a) * (74 - l)].map((v) => v.toFixed(1)); });
 const range = (id, label, min, max, step = 1) => ({ id, label, min, max, step });
-const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, slow: t.slow, open: t.open, stop: t.stop, pause: t.traffic.pause, play: t.traffic.play, attachNone: t.contact.attachNone, weather: t.time.w, same: t.decide.same, none: t.decide.none, less: t.decide.less(777), hm: t.decide.hm(0).replace(/\d+/g, '#'), height: t.time.height, view: t.decide.view, city: t.decide.city, block: t.decide.height };
+const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, slow: t.slow, open: t.open, stop: t.stop, pause: t.traffic.pause, play: t.traffic.play, reroute: t.traffic.reroute, attachNone: t.contact.attachNone, weather: t.time.w, same: t.decide.same, none: t.decide.none, less: t.decide.less(777), hm: t.decide.hm(0).replace(/\d+/g, '#'), height: t.time.height, view: t.decide.view, city: t.decide.city, block: t.decide.height };
 ---
 <Base lang={lang} title={t.title} desc={t.desc} path="/" bodyClass="home" ld={[{ '@type': 'ProfessionalService', name: '3DXENON', url: 'https://www.3dxenon.com/', parentOrganization: { '@id': 'https://www.3dxenon.com/#organization' }, areaServed: 'EE', serviceType: services.map((s) => s.en.h) }]}>
   <Fragment slot="head">
@@ -68,7 +68,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <div class="panel">
       <h2>{t.decide.h}</h2><p>{t.decide.p}</p>
       <div class="live-only">
-        <div class="result"><p>{t.decide.sun}, <span data-out="date"></span></p><dl><div><dt>{t.decide.without}</dt><dd data-out="before"></dd></div><div class="hot"><dt>{t.decide.with}</dt><dd data-out="after"></dd></div></dl><p data-out="verdict" role="status"></p></div>
+        <div class="result"><p>{t.decide.sun}, <span data-out="date"></span></p><dl><div><dt>{t.decide.without}</dt><dd data-out="before"></dd></div><div class="hot"><dt>{t.decide.with}</dt><dd data-out="after"></dd></div></dl><p data-out="verdict" role="status"></p><p data-out="streets" role="status"></p></div>
         <p class="field"><label for="wiper">{t.decide.wipe}</label><input id="wiper" type="range" min="0" max="100" value="0" aria-describedby="wh" /><span class="note" id="wh">{t.decide.wipeHint}</span></p>
         <div class="grid2">{[range('h', t.decide.height + ', m', 8, 120, 2), range('w', t.decide.width + ', m', 12, 90, 2), range('x', t.decide.east, -500, 700, 5), range('y', t.decide.north, -550, 450, 5), range('r', t.decide.turn, -90, 90, 5)].map((r) => <p class="field"><label for={'b-' + r.id}>{r.label}</label><input id={'b-' + r.id} type="range" min={r.min} max={r.max} step={r.step} data-block={r.id} /></p>)}</div>
         <p class="chips"><button type="button" id="view" aria-pressed="false">{t.decide.view}</button><button type="button" id="reset">{t.decide.reset}</button></p>

@@ -28,13 +28,14 @@ export function flat(rings, y, out) {
   const all = rings.flat();
   for (const f of ShapeUtils.triangulateShape(v[0], v.slice(1))) for (const i of f) out.push(all[i][0], all[i][2] ?? y, -all[i][1]);
 }
+/** A flat strip of width w along the points, with mitred bends. */
 export function ribbon(p, w, y, out) {
-  for (let i = 0; i < p.length - 1; i++) {
-    const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const nx = -(b[1] - a[1]) / l * w / 2, ny = (b[0] - a[0]) / l * w / 2;
-    const v = (q, s) => [q[0] + nx * s, y, -(q[1] + ny * s)];
-    out.push(...v(a, -1), ...v(b, -1), ...v(b, 1), ...v(a, -1), ...v(b, 1), ...v(a, 1));
-  }
+  const dir = (i) => { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const side = p.map((q, i) => {
+    const a = dir(Math.max(0, i - 1)), b = dir(Math.min(p.length - 2, i)), nx = -(a[1] + b[1]), ny = a[0] + b[0], n = Math.hypot(nx, ny) || 1, k = w / 2 * Math.min(1.6, 2 / n) / n;
+    return [[q[0] - nx * k, y, -(q[1] - ny * k)], [q[0] + nx * k, y, -(q[1] + ny * k)]];
+  });
+  for (let i = 0; i < p.length - 1; i++) { const [a, b] = [side[i], side[i + 1]]; out.push(...a[0], ...b[0], ...b[1], ...a[0], ...b[1], ...a[1]); }
 }
 
 /** Triangles, edge lines and surface points for every building. */
