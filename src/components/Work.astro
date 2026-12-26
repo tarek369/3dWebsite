@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import { workPage as P } from '../content/work.js';
+import { readFileSync } from 'node:fs';
+const { lang, w } = Astro.props, c = w[lang], l = P[lang], t = home[lang], pre = lang === 'et' ? '/et' : '', path = `/work/${w.slug}/`;
+// Unconfirmed media is never published. `npm run dev` shows it with a marker so it can be reviewed.
+const show = import.meta.env.DEV && process.env.SHOW_PENDING, media = w.media.filter((m) => m.confirmed || show);
+---
+<Base lang={lang} title={`${c.title} | 3DXENON`} desc={c.short} path={path} ld={[{ '@type': 'CreativeWork', name: c.title, description: c.short, url: 'https://www.3dxenon.com' + pre + path, creator: { '@id': 'https://www.3dxenon.com/#organization' } }]}>
+  <article class="page">
+    <p class="crumb"><a href={pre + '/work/'}>{l.h}</a>, {c.type}</p>
+    <h1>{c.title}</h1><p class="lead">{c.short}</p>
+    <section class="split"><h2>{l.problem}</h2><div><p>{c.problem}</p></div></section>
+    <section class="split"><h2>{l.role}</h2><div><p>{c.role}</p></div></section>
+    <section class="split"><h2>{l.built}</h2><div><ul>{c.built.map((b) => <li>{b}</li>)}</ul></div></section>
+    <section class="split"><h2>{l.tools}</h2><div><p>{w.tools.join(', ')}</p></div></section>
+    {media.length > 0 && <div class="cards">{media.map((m) => <div class={m.confirmed ? '' : 'pending'}>{m.src ? <img src={m.confirmed ? '/work/' + m.src : `data:image/${m.src.split('.').pop()};base64,${readFileSync('res/' + m.src, 'base64')}`} alt={c.title} loading="lazy" /> : <a href={'https://www.youtube.com/watch?v=' + m.yt}>YouTube</a>}{!m.confirmed && <p class="note">{l.pending}</p>}</div>)}</div>}
+    <p class="end"><a class="btn" href={pre + '/contact/'}>{t.cta}</a> <a href={pre + '/work/'}>{l.next}</a></p>
+  </article>
+</Base>

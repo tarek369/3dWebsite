@@ -1,0 +1,6 @@
+---
+import C from '../../../components/Work.astro';
+import { work } from '../../../content/work.js';
+export const getStaticPaths = () => work.map((w) => ({ params: { slug: w.slug }, props: { w } }));
+---
+<C lang="et" w={Astro.props.w} />

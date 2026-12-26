@@ -1,0 +1,6 @@
+---
+import Base from '../layouts/Base.astro'; import Form from './Form.astro'; import { home } from '../content/home.js';
+const { lang } = Astro.props, t = home[lang];
+const m = { en: ['Contact 3DXENON — Digital Twin & 3D Visualization Studio', 'Contact 3DXENON for digital twin, 3D visualization and VR production enquiries. Tell us about your architectural, urban or energy project.'], et: ['Kontakt | 3DXENON', 'Võta 3DXENONiga ühendust digikaksikute, 3D-visualiseerimise ja VR-i teemal.'] }[lang];
+---
+<Base lang={lang} title={m[0]} desc={m[1]} path="/contact/"><div class="page"><h1>{t.contact.h}</h1><p class="lead">{t.contact.p}</p><section class="split" style="margin-top:56px"><h2>3DXENON</h2><div><Form lang={lang} /></div></section></div></Base>
