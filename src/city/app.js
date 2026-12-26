@@ -118,7 +118,7 @@ async function start(asked) {
     const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no webgl2'); if (!asked && !q.has('3d') && software(probe)) { btn.disabled = false; return stop(S.slow); } probe.getExtension('WEBGL_lose_context')?.loseContext();
     if (!city) {
       const [m, g] = await Promise.all([import('./scene.js'), import('./geo.js')]); geo = g;
-      city = await m.createCity(canvas, { small: small.matches, onLost: () => stop(S.failed) });
+      city = await m.createCity(canvas, { base: root.dataset.base || '/', small: small.matches, onLost: () => stop(S.failed) });
       if (matchMedia('(hover: none)').matches && !small.matches) dpr = Math.min(devicePixelRatio, 1.5); else dpr = Math.min(devicePixelRatio, small.matches ? 1.5 : 2);
       city.resize(dpr); await city.compile();
     }
