@@ -1,0 +1,164 @@
+import { tallinnParts, tallinnInstant, sunAt, sunVector, dayInfo, dayOfYear, fromDayOfYear, clock } from './sun.js';
+
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], root = document.documentElement;
+const S = JSON.parse($('#strings').dataset.s), canvas = $('#city');
+const small = matchMedia('(max-width: 800px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const DEFAULT = { x: 340, y: 50, w: 34, d: 24, h: 60, r: 10 };
+const WINDOW = { p: [385.4, 196.6, 10], n: [-.09, -1] };
+const now = tallinnParts(new Date()), today = { y: now.y, m: now.m, d: now.d };
+const st = { date: today, hour: now.h, weather: 'clear', block: { ...DEFAULT }, lens: { x: 75, y: -150, r: 95 }, view: false, wipe: 0, touched: false };
+{ const i = dayInfo(today); if (sunAt(tallinnInstant(today, now.h)).alt < 3) st.hour = Math.round((i.noon + 1) * 4) / 4; }
+const q = new URLSearchParams(location.search);
+if (/^\d{4}-\d\d-\d\d$/.test(q.get('d') || '')) { const [y, m, d] = q.get('d').split('-').map(Number); if (m >= 1 && m <= 12 && d >= 1 && d <= 31) st.date = { y, m, d }; }
+const num = (k, lo, hi) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
+if (num('t', 0, 23.75) !== null) st.hour = num('t', 0, 23.75);
+if (['clear', 'overcast', 'snow', 'fog'].includes(q.get('w'))) st.weather = q.get('w');
+{ const b = (q.get('b') || '').split(',').map(Number), lim = [[-500, 700], [-550, 450], [12, 90], [12, 90], [8, 120], [-90, 90]]; if (b.length === 6 && b.every(Number.isFinite)) ['x', 'y', 'w', 'd', 'h', 'r'].forEach((k, i) => { st.block[k] = Math.min(lim[i][1], Math.max(lim[i][0], b[i])); }); }
+
+/** Camera for each scene: eye and target in metres, x east, y up, z south. */
+const POSES = {
+  arrival: { eye: [620, 330, 980], at: [-60, 10, -20], fov: 30, shift: [.06, .12] },
+  time: { eye: [330, 640, 830], at: [40, 0, 0], fov: 34, shift: [.13, 0] },
+  below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [-.14, 0] },
+  decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.14, 0] },
+  proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [-.13, 0] },
+  contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
+};
+let city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '';
+const sections = $$('[data-scene]');
+const months = new Intl.DateTimeFormat(S.lang === 'et' ? 'et-EE' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dateText = () => months.format(Date.UTC(st.date.y, st.date.m - 1, st.date.d));
+const hm = (m) => { const v = [String(Math.floor(m / 60)), String(m % 60).padStart(2, '0')]; let i = 0; return S.hm.replace(/#+/g, () => v[i++]); };
+const out = (k, v) => $$(`[data-out="${k}"]`).forEach((e) => { if (e.textContent !== v) e.textContent = v; });
+
+function readouts() {
+  const i = dayInfo(st.date), sun = sunAt(tallinnInstant(st.date, st.hour)), alt = `${sun.alt.toFixed(1).replace('-', '−').replace('.', S.lang === 'et' ? ',' : '.')}°`;
+  out('date', dateText()); out('clock', clock(st.hour)); out('alt', alt); out('when', `${dateText()}, ${clock(st.hour)}`);
+  out('len', hm(i.minutes)); out('rise', clock(i.rise)); out('set', clock(i.set));
+  const pt = (h, r) => { const a = (h - 12) * 15 * Math.PI / 180; return [120 + Math.sin(a) * r, 120 - Math.cos(a) * r]; };
+  const [a, b] = [pt(i.rise, 92), pt(i.set, 92)]; $('#dayarc').setAttribute('d', `M${a}A92 92 0 ${i.set - i.rise > 12 ? 1 : 0} 1 ${b}`);
+  const h = $('#hand'); h.setAttribute('transform', `translate(${pt(st.hour, 92)})`); h.setAttribute('aria-valuenow', st.hour.toFixed(2)); h.setAttribute('aria-valuetext', `${clock(st.hour)}, ${S.height} ${alt}`);
+  $$('[data-bind=hour]').forEach((e) => { e.value = st.hour; e.setAttribute('aria-valuetext', clock(st.hour)); }); $('#day').value = Math.min(364, dayOfYear(st.date)); $('#day').setAttribute('aria-valuetext', dateText());
+  return sun;
+}
+function light() { const sun = readouts(); city?.setLight(sun, st.weather); wake(); }
+const solid = () => { const ring = geo.blockRing(st.block), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return { h: st.block.h, base: 0, rings: [ring], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; };
+/** Minutes of direct sun at the watched window, in five-minute steps. */
+function windowSun() {
+  const key = JSON.stringify(st.date), { p, n } = WINDOW;
+  if (key !== baseKey) {
+    base = []; baseKey = key; const i = dayInfo(st.date);
+    for (let h = i.rise; h < i.set; h += 1 / 12) { const v = sunVector(sunAt(tallinnInstant(st.date, h))); if (v[0] * n[0] - v[2] * n[1] > .02 && !geo.blocked(city.city.buildings, p, v)) base.push(v); }
+  }
+  const b = [solid()]; return [base.length * 5, base.filter((v) => !geo.blocked(b, p, v)).length * 5];
+}
+function proposal() {
+  $$('[data-block]').forEach((e) => { e.value = st.block[e.dataset.block]; });
+  if (city) {
+    const on = scene === 'decide'; city.setBlock(on ? st.block : null, on ? st.wipe : 0); city.setPin(on && !st.view ? WINDOW.p : null);
+    const w = $('#wipe'); w.style.left = st.wipe * 100 + '%'; w.hidden = !(on && st.wipe > 0 && st.wipe < 1);
+    const [a, b] = windowSun(); out('before', hm(a)); out('after', hm(b)); out('verdict', !a ? S.none : a === b ? S.same : S.less.replace('777', a - b));
+  }
+  wake();
+}
+const link = () => { const d = st.date, b = st.block; const p = new URLSearchParams({ d: `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`, t: st.hour, w: st.weather, b: [b.x, b.y, b.w, b.d, b.h, b.r].map(Math.round).join(',') }); return `${location.origin}${location.pathname}?${p}#decide`; };
+function scenario() {
+  if (!st.touched) return; const e = $('#scenario'), b = st.block;
+  const text = `${dateText()}, ${clock(st.hour)}, ${S.weather[st.weather].toLowerCase()}. ${S.block}: ${b.h} m, ${b.w} × ${b.d} m.`;
+  e.textContent = text + ' '; const a = document.createElement('a'); a.href = link(); a.textContent = e.dataset.link; e.append(a); e.dataset.text = `${e.dataset.title}: ${text}\n${link()}`;
+}
+const touch = () => { st.touched = true; scenario(); };
+
+// Scroll position picks the camera. The page scrolls natively; nothing intercepts it.
+const ease = (t) => { t = Math.min(1, Math.max(0, (t - .22) / .56)); return t * t * (3 - 2 * t); };
+function target() {
+  const mid = scrollY + innerHeight / 2, c = sections.map((s) => s.offsetTop + Math.min(s.offsetHeight, innerHeight * 1.3) / 2);
+  let i = c.findIndex((y) => y > mid); if (i < 0) i = c.length;
+  const a = sections[Math.max(0, i - 1)], b = sections[Math.min(i, sections.length - 1)], t = i === 0 || i === c.length ? 0 : ease((mid - c[i - 1]) / (c[i] - c[i - 1]));
+  const A = pose(a.dataset.scene), B = pose(b.dataset.scene), k = calm.matches ? Math.round(t) : t, m = (u, v) => u.map((x, j) => x + (v[j] - x) * k);
+  const next = (t < .5 ? a : b).dataset.scene;
+  if (next !== scene) { scene = next; st.view = false; $('#view').setAttribute('aria-pressed', 'false'); $('#view').textContent = S.view; onScene(); }
+  return { eye: m(A.eye, B.eye), at: m(A.at, B.at), fov: A.fov + (B.fov - A.fov) * k, shift: m(A.shift, B.shift) };
+}
+function pose(k) {
+  let p = POSES[k];
+  if (k === 'decide' && st.view) { const [x, y, z] = WINDOW.p; p = { eye: [x, z, -y], at: [st.block.x, Math.max(18, st.block.h * .42), -st.block.y], fov: 62, shift: p.shift }; }
+  return small.matches ? { ...p, shift: k === 'arrival' ? [0, .16] : [0, -.24] } : p;
+}
+function onScene() { city.setLens(scene === 'below' ? st.lens : null); proposal(); document.body.dataset.at = scene; }
+
+function frame(t) {
+  raf = 0; const gap = t - last, dt = Math.min(.1, gap / 1000); last = t; const goal = target();
+  let moving = false;
+  if (!cur || calm.matches) cur = goal; else {
+    const k = 1 - Math.exp(-dt * 5); let d = 0;
+    for (const key of ['eye', 'at', 'shift']) cur[key] = cur[key].map((v, i) => { const e = goal[key][i] - v; d += Math.abs(e) * (key === 'shift' ? 500 : 1); return v + e * k; });
+    d += Math.abs(goal.fov - cur.fov) * 10; cur.fov += (goal.fov - cur.fov) * k; moving = d > .4;
+  }
+  city.setCamera(cur);
+  if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 5.2 : 1)); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
+  const snowing = city.snowing && !calm.matches && scene !== 'below';
+  city.render(snowing ? dt : 0); doors();
+  // Lower the resolution if this device cannot keep up.
+  if (gap > 5 && gap < 400) { frames++; slow += gap; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); } } }
+  if (moving || snowing) wake(); else frames = slow = 0;
+}
+function wake() { if (live && !raf && !document.hidden) raf = requestAnimationFrame((t) => { if (t - last > 400) last = t - 16; frame(t); }); }
+function doors() {
+  const on = scene === 'proof' && $('#services').getBoundingClientRect().top > innerHeight * .6;
+  $$('.door').forEach((d) => { const p = on ? city.project(JSON.parse(d.dataset.at)) : { on: false }; d.hidden = !p.on; if (p.on) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; });
+}
+
+/** True when WebGL runs on the processor alone (no GPU): far too slow to animate, so the stills are the better page. */
+function software(gl) { const i = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
+async function start(asked) {
+  const btn = $('#mode'); btn.disabled = true;
+  try {
+    const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no webgl2'); if (!asked && !q.has('3d') && software(probe)) { btn.disabled = false; return stop(S.slow); } probe.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!city) {
+      const [m, g] = await Promise.all([import('./scene.js'), import('./geo.js')]); geo = g;
+      city = await m.createCity(canvas, { small: small.matches, onLost: () => stop(S.failed) });
+      if (matchMedia('(hover: none)').matches && !small.matches) dpr = Math.min(devicePixelRatio, 1.5); else dpr = Math.min(devicePixelRatio, small.matches ? 1.5 : 2);
+      city.resize(dpr); await city.compile();
+    }
+    live = true; root.classList.add('live'); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
+    if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; }
+    cur = null; target(); onScene(); light(); if (location.hash === '#decide' && q.has('b')) touch();
+  } catch (e) { console.info('3D model not started:', e.message); stop(S.failed); }
+  btn.disabled = false;
+}
+function stop(msg) { live = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; }
+
+$('#mode').addEventListener('click', () => live ? stop('') : start(true));
+addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
+new ResizeObserver(() => { if (city) { city.resize(dpr); wake(); } }).observe(canvas);
+$$('[data-bind=hour]').forEach((e) => e.addEventListener('input', () => { st.hour = +e.value; light(); touch(); }));
+$('#day').addEventListener('input', (e) => { st.date = fromDayOfYear(st.date.y, +e.target.value); light(); proposal(); touch(); });
+$$('[data-date]').forEach((b) => b.addEventListener('click', () => { const [m, d] = b.dataset.date.split('-').map(Number); st.date = m ? { y: today.y, m, d } : today; const i = dayInfo(st.date); if (st.hour < i.rise + .5 || st.hour > i.set - .5) st.hour = Math.round((i.noon + 1) * 4) / 4; light(); proposal(); touch(); }));
+$$('[name=weather]').forEach((r) => { r.checked = r.value === st.weather; r.addEventListener('change', () => { st.weather = r.value; light(); touch(); }); });
+const hand = $('#hand'), dial = $('#dial');
+hand.addEventListener('keydown', (e) => { const s = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key]; if (s) st.hour = (st.hour + s + 24) % 24; else if (e.key === 'Home') st.hour = 0; else if (e.key === 'End') st.hour = 23.75; else return; e.preventDefault(); light(); touch(); });
+const turn = (e) => { const r = dial.getBoundingClientRect(), a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY); st.hour = (Math.round((a * 12 / Math.PI + 12) * 4) / 4 + 24) % 24; light(); touch(); };
+dial.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !hand.contains(e.target)) return; dial.setPointerCapture(e.pointerId); hand.focus({ preventScroll: true }); turn(e); dial.onpointermove = turn; });
+for (const n of ['pointerup', 'pointercancel']) dial.addEventListener(n, () => { dial.onpointermove = null; });
+$$('[data-layer]').forEach((c) => c.addEventListener('change', () => { city?.setLayer(c.dataset.layer, c.checked); wake(); }));
+const lens = () => { $$('[data-lens]').forEach((e) => { e.value = st.lens[e.dataset.lens]; }); if (scene === 'below') city?.setLens(st.lens); wake(); }; lens();
+$$('[data-lens]').forEach((e) => e.addEventListener('input', () => { st.lens[e.dataset.lens] = +e.value; lens(); }));
+$$('[data-block]').forEach((e) => e.addEventListener('input', () => { st.block[e.dataset.block] = +e.value; if (e.dataset.block === 'w') st.block.d = Math.max(12, Math.round(e.value * .7)); proposal(); touch(); }));
+$('#wiper').addEventListener('input', (e) => { st.wipe = e.target.value / 100; proposal(); });
+$('#view').addEventListener('click', (e) => { st.view = !st.view; e.target.setAttribute('aria-pressed', String(st.view)); e.target.textContent = st.view ? S.city : S.view; proposal(); });
+$('#reset').addEventListener('click', () => { st.block = { ...DEFAULT }; st.wipe = 0; $('#wiper').value = 0; proposal(); touch(); });
+// Pointing at the model moves the lens or the building. Touch uses taps only, so swipes always scroll.
+let drag = false;
+const point = (e) => { const p = city?.pick(e.clientX, e.clientY); if (!p) return; const c = (v, a, b) => Math.min(b, Math.max(a, Math.round(v))); if (scene === 'below') { st.lens.x = c(p.x, -400, 500); st.lens.y = c(p.y, -500, 400); lens(); } else if (scene === 'decide' && !st.view) { st.block.x = c(p.x, -500, 700); st.block.y = c(p.y, -550, 450); proposal(); touch(); } };
+canvas.addEventListener('pointermove', (e) => { if (live && e.pointerType === 'mouse' && (scene === 'below' || drag)) point(e); });
+canvas.addEventListener('pointerdown', (e) => { if (live && e.pointerType === 'mouse' && scene === 'decide') { drag = true; canvas.setPointerCapture(e.pointerId); point(e); } });
+canvas.addEventListener('pointerup', () => { drag = false; }); canvas.addEventListener('click', (e) => live && point(e));
+$$('[data-door]').forEach((a) => { const d = $$('.door')[a.dataset.door]; for (const [n, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) a.addEventListener(n, () => d.classList.toggle('on', v)); });
+
+readouts(); proposal();
+const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)), saver = navigator.connection?.saveData;
+if (calm.matches || saver) { $('#mode-text').textContent = calm.matches ? S.still : ''; $('#mode').textContent = S.open; $('#mode').hidden = false; }
+else if (document.readyState === 'complete') idle(() => start()); else addEventListener('load', () => idle(() => start()), { once: true });
+window.__city = { get api() { return city; }, st, POSES, light, proposal, refresh: wake };
