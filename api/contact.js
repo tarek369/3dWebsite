@@ -2,10 +2,12 @@
    It answers { ok: true } only after Zoho has accepted the message.
 
    Environment variables, set in the Vercel project and never in the repository:
-   - ZOHO_SMTP_USER : mailbox that sends the enquiries, e.g. info@3dxenon.com
+   - ZOHO_SMTP_USER : login of the sending mailbox, e.g. contact@3dxenon.com. It is also the From
+                      address, because Zoho refuses a From that is not the login or its alias
    - ZOHO_SMTP_PASS : app-specific password for that mailbox
    - ZOHO_SMTP_HOST : outgoing server shown in Zoho Mail settings, e.g. smtppro.zoho.eu
-   - CONTACT_TO     : optional inbox for enquiries, info@3dxenon.com by default */
+   - CONTACT_TO     : optional inbox for enquiries, info@3dxenon.com by default. It must exist: Zoho can
+                      accept a message for a missing address and bounce it later */
 const nodemailer = require('nodemailer');
 
 const LIMITS = { name: 100, email: 254, phone: 40, message: 5000 };
