@@ -104,7 +104,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   nets.tram = tube(city.tram, 0xffffff, 0, .7, .55); nets.cycle = tube(city.cycle, 0x7fe0c0, 0, .7, .45);
   const pit = new T.Mesh(new T.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x0b1b2b, fog: false })); pit.position.y = -11; below.add(pit);
   const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 11, 72, 1, true).translate(0, -5.5, 0), new T.MeshBasicMaterial({ color: 0x16293d, side: T.BackSide, fog: false })); below.add(wall);
-  const rim = new T.Mesh(new T.RingGeometry(1, 1.012, 96).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: ACCENT, fog: false })); rim.position.y = .9; below.add(rim); below.visible = false;
+  const rim = new T.Mesh(new T.RingGeometry(1, 1.012, 96).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xeef4fa, fog: false })); rim.position.y = .9; below.add(rim); below.visible = false;
 
   // The proposal, and the window it is tested against.
   const block = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, .5, 0), patch(lambert(0xff7a3f, { emissive: ACCENT, emissiveIntensity: .16 }), 'block')); block.receiveShadow = true; block.visible = false;

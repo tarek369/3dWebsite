@@ -73,9 +73,11 @@ const touch = () => { st.touched = true; scenario(); };
 // Scroll position picks the camera. The page scrolls natively; nothing intercepts it.
 const ease = (t) => { t = Math.min(1, Math.max(0, (t - .22) / .56)); return t * t * (3 - 2 * t); };
 function target() {
-  const mid = scrollY + innerHeight / 2, c = sections.map((s) => s.offsetTop + Math.min(s.offsetHeight, innerHeight * 1.3) / 2);
-  let i = c.findIndex((y) => y > mid); if (i < 0) i = c.length;
-  const a = sections[Math.max(0, i - 1)], b = sections[Math.min(i, sections.length - 1)], t = i === 0 || i === c.length ? 0 : ease((mid - c[i - 1]) / (c[i] - c[i - 1]));
+  // Each scene holds from "enter" to "leave", so a panel taller than the screen keeps its scene while its controls are in use.
+  const vh = innerHeight, mid = scrollY + vh / 2, enter = sections.map((s) => s.offsetTop + Math.min(s.offsetHeight, vh * 1.3) / 2);
+  const leave = sections.map((s, j) => Math.max(enter[j], s.offsetTop + s.offsetHeight - vh * .35));
+  let i = enter.findIndex((y) => y > mid); if (i < 0) i = enter.length;
+  const a = sections[Math.max(0, i - 1)], b = sections[Math.min(i, sections.length - 1)], t = i === 0 || i === enter.length ? 0 : ease((mid - leave[i - 1]) / (enter[i] - leave[i - 1]));
   const A = pose(a.dataset.scene), B = pose(b.dataset.scene), k = calm.matches ? Math.round(t) : t, m = (u, v) => u.map((x, j) => x + (v[j] - x) * k);
   const next = (t < .5 ? a : b).dataset.scene;
   if (next !== scene) { scene = next; st.view = false; $('#view').setAttribute('aria-pressed', 'false'); $('#view').textContent = S.view; onScene(); }
@@ -84,6 +86,7 @@ function target() {
 function pose(k) {
   let p = POSES[k];
   if (k === 'decide' && st.view) { const [x, y, z] = WINDOW.p; p = { eye: [x, z, -y], at: [st.block.x, Math.max(18, st.block.h * .42), -st.block.y], fov: 62, shift: p.shift }; }
+  if (k === 'contact' && small.matches) p = { ...p, eye: [420, 420, 1050] };
   return small.matches ? { ...p, shift: k === 'arrival' ? [0, .16] : [0, -.24] } : p;
 }
 function onScene() { city.setLens(scene === 'below' ? st.lens : null); proposal(); document.body.dataset.at = scene; }

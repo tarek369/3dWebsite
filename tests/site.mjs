@@ -27,6 +27,16 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
   const total = await p.evaluate(() => [...document.querySelectorAll('a[href],button,input,textarea,[tabindex="0"]')].filter((e) => e.tabIndex >= 0 && e.checkVisibility()).length); say(seen.size >= total - 4, `Tab reaches ${seen.size} stops of ${total} focusable elements (radio groups count once)`);
   await p.close();
 }
+{ // On a phone the model stays visible, and in the right scene, while its controls are used.
+  const p = await b.newPage({ viewport: { width: 375, height: 760 } }); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
+  for (const [sel, scene] of [['#hand', 'time'], ['#day', 'time'], ['[name=weather]', 'time'], ['[data-lens=y]', 'below'], ['#wiper', 'decide'], ['#b-h', 'decide'], ['#b-r', 'decide'], ['#reset', 'decide']]) {
+    await p.focus(sel); await p.waitForTimeout(1500);
+    const r = await p.evaluate((s) => { const q = document.querySelector(s).getBoundingClientRect(); return { at: document.body.dataset.at, top: Math.round(q.top), bottom: Math.round(q.bottom), z: getComputedStyle(document.querySelector('#city')).zIndex }; }, sel);
+    say(r.at === scene && r.z === '3' && r.top >= 334 && r.bottom <= 760, `phone: ${sel} sits below the visible model (scene ${r.at}, ${r.top} to ${r.bottom})`);
+  }
+  await p.close();
+}
 { // The form reports success only on a confirmed reply.
   const p = await b.newPage(); let reply = { status: 503, body: '{"ok":false}' }, sent; await p.route('**/api/contact', (r) => { sent = r.request().postDataJSON(); r.fulfill({ contentType: 'application/json', ...reply }); });
   await p.goto(base + '/contact/'); await p.click('#enquiry button[type=submit]'); say(await p.evaluate(() => document.activeElement.id === 'f-name') && !sent, 'empty form is stopped, focus moves to the first problem');
