@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = {
   arrival: ['arrival', '2026-12-21', 13.5], dec: ['time', '2026-12-21', 13.5], mar: ['time', '2026-03-20', 13.5], jun: ['time', '2026-06-21', 13.5],
-  below: ['below', '2026-12-21', 13.5], decide: ['decide', '2026-12-26', 13.25], proof: ['proof', '2026-12-21', 13], contact: ['contact', '2026-12-21', 16.1], dusk: ['dusk', '2026-12-21', 15.9],
+  below: ['below', '2026-12-21', 13.5], decide: ['decide', '2026-12-26', 13.25], contact: ['contact', '2026-12-21', 16.1], dusk: ['dusk', '2026-12-21', 15.9],
 };
 const only = process.argv.slice(2); mkdirSync('public/stills', { recursive: true });
 const run = async (small) => {

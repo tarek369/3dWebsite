@@ -22,7 +22,6 @@ const POSES = {
   time: { eye: [330, 640, 830], at: [40, 0, -70], fov: 34, shift: [.1, -.05] },
   below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [.08, -.06] },
   decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.08, -.04] },
-  proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [0, 0] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
 };
 let intro = null, demand, touches, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false, routeKey = 'null';
@@ -129,7 +128,7 @@ function frame(t) {
   if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 4.4 : 1)); sunrise(v); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
   const snowing = city.snowing && !calm.matches && scene !== 'below';
   if (driving) city.drive(gap / 1000);
-  city.render(snowing ? dt : 0); doors(); tags(); idle30 = !moving && !snowing;
+  city.render(snowing ? dt : 0); tags(); idle30 = !moving && !snowing;
   // Lower the resolution and the number of cars if this device cannot keep up.
   if (pulse > 5 && pulse < 400) { frames++; slow += pulse; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); if (city.traffic) city.traffic.max = Math.max(80, Math.round(city.traffic.max * .75)); if (city.traffic) for (const k of ['walk', 'bike']) city.traffic.life.max[k] = Math.round(city.traffic.life.max[k] * .75); } } }
   if (moving || snowing || driving) wake(); else frames = slow = 0;
@@ -154,10 +153,6 @@ function tags() {
     used.push(box); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.setProperty('--x', `${(p.x - x).toFixed(1)}px`);
   }
 }
-function doors() {
-  const on = scene === 'proof' && $('#services').getBoundingClientRect().top > innerHeight * .6;
-  $$('.door').forEach((d) => { const p = on ? city.project(JSON.parse(d.dataset.at)) : { on: false }; d.hidden = !p.on; if (p.on) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; });
-}
 
 /** True when WebGL runs on the processor alone (no GPU): far too slow to animate, so the stills are the better page. */
 function software(gl) { const i = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
@@ -178,7 +173,7 @@ async function start(asked) {
   } catch (e) { console.info('3D model not started:', e.message); stop(S.failed); }
   btn.disabled = false;
 }
-function stop(msg) { live = false; if (intro) { st.hour = intro.to; intro = null; readouts(); } $$('.tag').forEach((e) => { e.hidden = true; }); cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; pace(); }
+function stop(msg) { live = false; if (intro) { st.hour = intro.to; intro = null; readouts(); } $$('.tag').forEach((e) => { e.hidden = true; }); cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $('#wipe').hidden = true; pace(); }
 
 $$('[data-traffic]').forEach((b) => b.addEventListener('click', () => setTraffic(!st.traffic)));
 $('#ask').addEventListener('click', () => { if (live) { touch(); $('#attach').checked = true; } });
@@ -207,7 +202,6 @@ const point = (e) => { const p = city?.pick(e.clientX, e.clientY); if (!p) retur
 canvas.addEventListener('pointermove', (e) => { if (live && e.pointerType === 'mouse' && (scene === 'below' || drag)) point(e); });
 canvas.addEventListener('pointerdown', (e) => { if (live && e.pointerType === 'mouse' && scene === 'decide') { drag = true; canvas.setPointerCapture(e.pointerId); const p = city.pick(e.clientX, e.clientY); grip = p && city.onBlock(e.clientX, e.clientY) ? [st.block.x - p.x, st.block.y - p.y] : [0, 0]; point(e); } });
 canvas.addEventListener('pointerup', () => { drag = false; }); canvas.addEventListener('click', (e) => { if (live && e.pointerType !== 'mouse') { grip = [0, 0]; point(e); } });
-$$('[data-door]').forEach((a) => { const d = $$('.door')[a.dataset.door]; for (const [n, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) a.addEventListener(n, () => d.classList.toggle('on', v)); });
 
 readouts(); proposal();
 const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)), saver = navigator.connection?.saveData;

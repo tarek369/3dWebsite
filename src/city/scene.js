@@ -35,7 +35,7 @@ const CUT = {
 /** Buildings: a shade of their own, muted tiles on pitched roofs, and rows of windows by day and night. */
 const FACADE = `
   float far=distance(vP,cameraPosition); diffuseColor.rgb*=mix(vec3(.86,.9,.97),vec3(1.08,1.04,.98),vTone);
-  float tiles=smoothstep(.3,.45,wn.y)*(1.-smoothstep(.93,.97,wn.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.23)*mix(.8,1.2,vTone),tiles*.62*(1.-uSnow));
+  float tiles=smoothstep(.3,.45,wn.y)*(1.-smoothstep(.93,.97,wn.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.23)*mix(.8,1.2,vTone),tiles*.4*(1.-uSnow));
   float pane=0.,litPane=0.;
   if(abs(wn.y)<.3&&vP.y>1.5){ vec2 g=vec2(dot(vP.xz,normalize(vec2(-wn.z,wn.x)+1e-5))/3.4,vP.y/3.3),id=floor(g),c=fract(g);
     float r=fract(sin(dot(id+floor(vP.xz/40.),vec2(12.99,78.23)))*43758.5);
@@ -117,7 +117,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     list.forEach(([x, y], i) => o.setMatrixAt(i, m.makeTranslation(x, .5, -y))); o.frustumCulled = false; o.renderOrder = 2; scene.add(o); return o;
   };
   const g = buildCity(city.buildings, small ? 28 : 14); await rest();
-  const homesMesh = mesh(g.tri, patch(lambert(0xdde3e8, { side: T.DoubleSide }), 'solid', true), true); homesMesh.geometry.setAttribute('tone', new T.Float32BufferAttribute(g.tone, 1));
+  const homesMesh = mesh(g.tri, patch(lambert(0xf6f4f0, { side: T.DoubleSide }), 'solid', true), true); homesMesh.geometry.setAttribute('tone', new T.Float32BufferAttribute(g.tone, 1));
   // The sky follows the camera: haze at the horizon, a deeper colour above, and a glow around the sun.
   const sky = new T.Mesh(new T.SphereGeometry(8000, 32, 24), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
@@ -126,14 +126,14 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0xa9bac8), 'ground', true));
+  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x4f94a1), 'ground', true));
   const layer = (color, list, y, fn, offset) => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), 'ground', true)); };
   const lawn = layer(0x6f8f78, city.green, .1, (p, y, t) => flat(p, y, t), -1);
-  layer(0xc5ced6, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
-  layer(0x74869a, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
+  layer(0x86b7bf, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
+  layer(0x2f6673, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
   layer(0xf2f5f8, city.crossing, .24, zebra, -2.6);
   const waterMesh = layer(0x244058, city.water, .3, (p, y, t) => flat(p, y, t), -3);
-  waterMesh.material = patch(lambert(0x2f6d92, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');
+  waterMesh.material = patch(lambert(0x0f4f68, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');
   await rest(); const crowns = plant(city.tree), lamps = light(city.lamp);
 
   await rest(); const lines = new T.LineSegments(geometry(g.line, false), patch(new T.LineBasicMaterial({ color: 0x8fb9da, transparent: true, opacity: .5 }), 'lines'));
@@ -240,11 +240,11 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     const v = sunVector({ alt: Math.max(alt, 1.2), az });
     sun.position.set(80 + v[0] * 2500, v[1] * 2500, -20 + v[2] * 2500);
     sun.color.copy(col('#fff3e2').lerp(col('#ffb070'), warm)); sun.intensity = up * mix(3.1, 4.3, warm) * (1 - veil);
-    hemi.color.copy(col('#3d5f8c').lerp(col('#cbdcec'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#8494a3'), day)); hemi.intensity = mix(1.5, mix(1.9, 2.9, warm), day) * (1 + veil * .35);
-    const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#aebdc9' : '#bcd7ea').lerp(col('#c3d3e0'), dull ? 0 : warm), air);
-    U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#8fa3b3' : '#5f9fd2').lerp(col('#6d9fc9'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
+    hemi.color.copy(col('#3d5f8c').lerp(col('#d3e6ea'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#7d9aa0'), day)); hemi.intensity = mix(1.5, mix(1.9, 2.9, warm), day) * (1 + veil * .35);
+    const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#8fb2b9' : '#8fc9d2').lerp(col('#86b9c3'), dull ? 0 : warm), air);
+    U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#5b8791' : '#2f8a9e').lerp(col('#2d7f93'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
     // Leaves come out in spring and fall in October; the grass fades with them.
-    const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.material.color.copy(col('#66696f').lerp(col('#66885f'), leaf)); lawn.material.color.copy(col('#75857a').lerp(col('#6f9a70'), leaf));
+    const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.material.color.copy(col('#4a5f60').lerp(col('#66885f'), leaf)); lawn.material.color.copy(col('#75857a').lerp(col('#6f9a70'), leaf));
     [scene.fog.near, scene.fog.far] = weather === 'fog' ? [250, 1150] : weather === 'snow' ? [450, 1900] : [1100, 3600];
     U.uSun.value.set(...v); U.uDirect.value = up * (1 - veil); U.uNight.value = 1 - smooth(-3, 4, alt); U.uSnow.value = weather === 'snow' ? 1 : 0;
     flakes.visible = api.snowing = weather === 'snow'; renderer.shadowMap.needsUpdate = true; api.dirty = true;
@@ -261,7 +261,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   api.resize = (dpr = ratio) => { ratio = dpr; const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; U.uWidth.value = w * dpr; api.dirty = true; };
   /** shift moves the picture away from the text panel: x and y are fractions of the viewport. */
   api.setCamera = ({ eye, at, fov = 30, shift = [0, 0] }) => {
-    cam.position.set(...eye); cam.lookAt(...at); const a = cam.aspect, w = canvas.clientWidth, h = canvas.clientHeight;
+    cam.position.set(...eye); cam.lookAt(...at); cam.near = eye[1] > 100 ? 40 : 1; /* a far near-plane keeps thin ground layers from flickering */ const a = cam.aspect, w = canvas.clientWidth, h = canvas.clientHeight;
     cam.fov = a < 1.25 ? Math.min(74, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(2.2, 1.25 / a)) * 180 / Math.PI) : fov;
     cam.setViewOffset(w, h, -shift[0] * w, -shift[1] * h, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); api.dirty = true;
   };
