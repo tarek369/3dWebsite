@@ -160,7 +160,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       }
       cars.count = glow.count = n; cars.instanceMatrix.needsUpdate = speed.needsUpdate = true;
     };
-    traffic = sim; api.traffic = sim; moveCars();
+    traffic = sim; api.traffic = sim; api.showTraffic = (on) => { cars.count = glow.count = on ? Math.min(N, sim.cars.length) : 0; }; moveCars();
   };
 
   const api = { addTraffic, city, cam, canvas, renderer, dirty: true, snowing: false, U };
