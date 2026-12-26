@@ -1,0 +1,41 @@
+// Browser checks against a running preview (npm run build && npm run preview). Needs playwright.
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const require = createRequire(import.meta.url), { chromium } = require('playwright'), axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const base = process.env.BASE || 'http://localhost:4321', paths = ['/', '/et/', '/services/', '/et/services/urban-infrastructure-digital-twins/', '/work/', '/work/city-navigation-twin/', '/contact/', '/et/data/'];
+let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', m); };
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+await Promise.all([375, 768, 1024, 1440].map(async (width) => {
+  const p = await b.newPage({ viewport: { width, height: width < 800 ? 812 : 900 } }), errs = [];
+  p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message));
+  for (const path of paths) {
+    await p.goto(base + path + '?3d=1'); if (path === '/' || path === '/et/') await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await p.evaluate(axe); const v = await p.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r) => r.violations.map((x) => `${x.id}: ${x.nodes.slice(0, 3).map((n) => n.target).join(' | ')}`)));
+    say(over <= 0 && !v.length && !errs.length, `${width} ${path} overflow ${over}, axe ${v.length ? v.join('; ') : 0}, console ${errs.splice(0).join('; ') || 0}`);
+  }
+}));
+{ // Keyboard: every focusable element is reachable, and the controls respond.
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  await p.focus('#hand'); const a = await p.getAttribute('#hand', 'aria-valuenow'); await p.keyboard.press('ArrowRight'); say(a !== await p.getAttribute('#hand', 'aria-valuenow'), 'dial moves with arrow keys');
+  await p.focus('#b-h'); const t = await p.textContent('[data-out=after]'); for (let i = 0; i < 20; i++) await p.keyboard.press('ArrowLeft'); say(t !== await p.textContent('[data-out=after]'), `lower building changes the result (${t} to ${await p.textContent('[data-out=after]')})`);
+  say(/2026|\d+ m/.test(await p.textContent('#scenario')) && (await p.getAttribute('#scenario a', 'href')).includes('b='), 'the chosen scenario is offered as an attachment with a link');
+  await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('#decide').offsetTop + 150); }); await p.waitForTimeout(2500);
+  const at = () => p.inputValue('#b-x'), x0 = await at(), y0 = await p.evaluate(() => scrollY); await p.mouse.move(900, 500); await p.mouse.down(); await p.mouse.move(1000, 450, { steps: 4 }); await p.mouse.up(); say(x0 !== await at(), `dragging moves the block (${x0} to ${await at()})`);
+  await p.mouse.wheel(0, 300); await p.waitForTimeout(600); say(await p.evaluate(() => scrollY) > y0, 'the wheel scrolls the page while over the model');
+  await p.focus('.skip'); const seen = new Set(); let last; for (let i = 0; i < 120; i++) { last = await p.evaluate(() => { const e = document.activeElement; if (!e.dataset.n) e.dataset.n = String(Math.random()); return e.dataset.n; }); if (seen.has(last)) break; seen.add(last); await p.keyboard.press('Tab'); }
+  const total = await p.evaluate(() => [...document.querySelectorAll('a[href],button,input,textarea,[tabindex="0"]')].filter((e) => e.tabIndex >= 0 && e.checkVisibility()).length); say(seen.size >= total - 4, `Tab reaches ${seen.size} stops of ${total} focusable elements (radio groups count once)`);
+  await p.close();
+}
+{ // The form reports success only on a confirmed reply.
+  const p = await b.newPage(); let reply = { status: 503, body: '{"ok":false}' }, sent; await p.route('**/api/contact', (r) => { sent = r.request().postDataJSON(); r.fulfill({ contentType: 'application/json', ...reply }); });
+  await p.goto(base + '/contact/'); await p.click('#enquiry button[type=submit]'); say(await p.evaluate(() => document.activeElement.id === 'f-name') && !sent, 'empty form is stopped, focus moves to the first problem');
+  await p.fill('#f-name', 'Test'); await p.fill('#f-email', 'test@example.com'); await p.fill('#f-message', 'Hello'); await p.click('#enquiry button[type=submit]'); await p.waitForSelector('.status.bad'); say(true, 'failed delivery shows an error');
+  say(typeof sent.elapsed === 'number' && sent.company_url === '', 'request carries the spam-check fields');
+  reply = { status: 200, body: '{"ok":true}' }; await p.click('#enquiry button[type=submit]'); await p.waitForSelector('.status.good'); say(true, 'confirmed delivery shows success'); await p.close();
+}
+{ // Without WebGL the page stays complete.
+  const p = await b.newPage(); await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
+  await p.goto(base + '/'); await p.waitForFunction(() => document.querySelector('#mode-text').textContent.length > 0); say(await p.isVisible('.hero .still img') && await p.isVisible('.compare') && !(await p.isVisible('#dial')), 'no WebGL: stills and text shown, model controls hidden'); await p.close();
+}
+await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
