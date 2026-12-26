@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-3DXENON is a pure vanilla HTML/CSS/JavaScript static website for a 3D visualization and digital twin services company. **No build tools, frameworks, or package managers are used.** The site is served directly as static files.
+3DXENON is a pure vanilla HTML/CSS/JavaScript static website for a 3D visualization and digital twin services company. **No build tools or frameworks are used.** The only npm dependency is nodemailer, for the contact form function. The site is served directly as static files.
 
 **Key architectural patterns:**
 - Multi-page static site with shared navigation
@@ -210,13 +210,13 @@ The codebase uses a distinctive comment style with both English and Franco-Arab 
 - **Target browsers**: Chrome, Firefox, Safari, Edge (modern only)
 - **ES6+ features**: Arrow functions, const/let, IntersectionObserver, template literals
 - **Video policies**: Autoplay subject to browser permission policies
-- **No server-side**: All form submissions currently mock async (no backend integration)
+- **Server-side**: One Vercel Function, `api/contact.js`, emails contact form enquiries through Zoho SMTP. Its environment variables are listed at the top of that file
 
 ## Key Implementation Details
 
 1. **Staggered animations**: Use index-based timeouts in observers (e.g., work cards: `setTimeout(() => ..., index * 150)`)
 2. **Passive listeners**: Use `{ passive: true }` for scroll/touch events to improve performance
-3. **Form handling**: Mock 1.5s delay, no actual backend - logs to console
+3. **Form handling**: `script/contact.js` posts to `/api/contact` and shows success only when the server answers `{ ok: true }`
 4. **Logo slider**: Duplicated logo sets create seamless infinite scroll; pauses on hover
 5. **Footer year**: Auto-updated via JS (`document.getElementById('year')`)
 6. **Iframe isolation**: Complex features (cash/season pages) run in separate HTML contexts to avoid style/script conflicts

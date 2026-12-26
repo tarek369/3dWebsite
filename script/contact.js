@@ -21,55 +21,64 @@ function initContactAnimations() {
   });
 }
 
-// Form submission handler
+// Look up a translated string in the visitor's language
+function contactText(key, fallback) {
+  const lang = localStorage.getItem('lang') || 'en';
+  const translations = window.translations;
+  return (translations && translations[lang] && translations[lang][key]) || fallback;
+}
+
+// Form submission handler: posts to api/contact.js and reports success only when the server confirms it
 function initContactForm() {
   const form = document.getElementById('contactForm');
-  const formWrapper = document.querySelector('.contact-form-wrapper');
   const successMessage = document.getElementById('formSuccess');
+  const errorMessage = document.getElementById('formError');
+  const submitLabel = document.getElementById('submitLabel');
   
   if (!form) return;
+  
+  const openedAt = Date.now();
   
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const formData = {
-      name: document.getElementById('name').value,
-      email: document.getElementById('email').value,
-      phone: document.getElementById('phone').value,
-      message: document.getElementById('message').value
-    };
-    
     const submitBtn = form.querySelector('.submit-btn');
-    const originalText = submitBtn.innerHTML;
     submitBtn.disabled = true;
+    errorMessage.hidden = true;
+    submitLabel.textContent = contactText('contact.sending', 'Sending...');
     
     try {
-      const translations = window.translations;
-      const lang = localStorage.getItem('lang') || 'en';
-      
-      if (translations && translations[lang] && translations[lang]['contact.sending']) {
-        submitBtn.innerHTML = translations[lang]['contact.sending'];
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...Object.fromEntries(new FormData(form)),
+          elapsed: Date.now() - openedAt
+        }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const result = await response.json();
+      if (!response.ok || result.ok !== true) {
+        throw new Error(`Contact form rejected (${response.status})`);
       }
-      
-      await new Promise(resolve => setTimeout(resolve, 1500));
       
       form.style.display = 'none';
       successMessage.classList.add('show');
-      
-      console.log('Form submitted:', formData);
+      successMessage.focus();
       
     } catch (error) {
-      console.error('Error submitting form:', error);
-      
-      const translations = window.translations;
-      const lang = localStorage.getItem('lang') || 'en';
-      const errorMessage = (translations && translations[lang] && translations[lang]['contact.error']) 
-        ? translations[lang]['contact.error'] 
-        : 'There was an error sending your message. Please try again or contact us directly via email.';
-      
-      alert(errorMessage);
+      // Keep what the visitor typed, and offer the email address as a way out
+      const email = document.createElement('a');
+      email.href = 'mailto:info@3dxenon.com';
+      email.textContent = 'info@3dxenon.com';
+      errorMessage.replaceChildren(
+        contactText('contact.error', 'There was an error sending your message. Please try again or contact us directly via email.'),
+        ' ',
+        email
+      );
+      errorMessage.hidden = false;
       submitBtn.disabled = false;
-      submitBtn.innerHTML = originalText;
+      submitLabel.textContent = contactText('contact.send', 'Send enquiry');
     }
   });
 }

@@ -1,0 +1,8 @@
+{
+  "name": "3dxenon-website",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "nodemailer": "^11.4.0"
+  }
+}

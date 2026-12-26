@@ -22,8 +22,8 @@
   
   <!-- Google font -->
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap" rel="stylesheet">  
-  <link rel="stylesheet" href="css/contact.css">
-  <link rel="stylesheet" href="css/translations.css" />
+  <link rel="stylesheet" href="css/contact.css?v=2">
+  <link rel="stylesheet" href="css/translations.css?v=2" />
   <link rel="icon" type="image/x-icon" href="res/logo.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
@@ -77,7 +77,7 @@
                 <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
-                <a href="mailto:contact@3dxenon.com">contact@3dxenon.com</a>
+                <a href="mailto:info@3dxenon.com">info@3dxenon.com</a>
               </div>
               <div class="contact-item">
                 <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -100,7 +100,10 @@
 
       <!-- Right Side - Contact Form -->
       <div class="contact-form-wrapper" data-contact-animate>
-        <form class="contact-form" id="contactForm">
+        <noscript>
+          <p>This form needs JavaScript. Please email us at <a href="mailto:info@3dxenon.com">info@3dxenon.com</a> instead.</p>
+        </noscript>
+        <form class="contact-form" id="contactForm" method="post">
           
            <div class="form-group">
             <label for="name" data-i18n="form.name">NAME</label>
@@ -145,8 +148,17 @@
               placeholder="Tell us about your project..."></textarea>
           </div>
 
-           <button type="submit" class="submit-btn" data-i18n="contact.send">
-            Send enquiry
+          <!-- Role: Spam trap. Hidden from people and assistive technology; a filled value is rejected by api/contact.js. -->
+          <div class="form-trap" aria-hidden="true">
+            <label for="company_url">Leave this field empty</label>
+            <input type="text" id="company_url" name="company_url" tabindex="-1" autocomplete="off">
+          </div>
+
+          <!-- Role: Send failure notice, filled in by script/contact.js. -->
+          <p class="form-error" id="formError" role="alert" hidden></p>
+
+           <button type="submit" class="submit-btn">
+            <span id="submitLabel" data-i18n="contact.send">Send enquiry</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M5 12h14M12 5l7 7-7 7"/>
             </svg>
@@ -154,7 +166,7 @@
 
         </form>
 
-         <div class="form-success" id="formSuccess">
+         <div class="form-success" id="formSuccess" role="status" tabindex="-1">
            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
              <polyline points="22 4 12 14.01 9 11.01"></polyline>
@@ -184,17 +196,12 @@
         <i class="fa-brands fa-whatsapp"></i>
       </a>
 
-      <!-- YouTube -->
-      <a href="https://www.youtube.com/@shitos557" aria-label="YouTube">
-        <i class="fa-brands fa-youtube"></i>
-      </a>
-
     </div>
   </div>
 </footer>
 
 
-  <script src="script/translations.js" defer></script>
-  <script src="script/contact.js"></script>
+  <script src="script/translations.js?v=2" defer></script>
+  <script src="script/contact.js?v=2"></script>
 </body>
 </html>

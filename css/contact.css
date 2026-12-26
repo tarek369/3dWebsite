@@ -61,6 +61,7 @@ body {
 
 .nav-menu {
   display: flex;
+  align-items: center;
   gap: 35px;
 }
 
@@ -328,6 +329,31 @@ body {
 
 .submit-btn:active {
   transform: scale(0.98);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Spam trap: moved off screen, because some bots skip display:none fields */
+.form-trap {
+  position: absolute;
+  left: -9999px;
+}
+
+/* Error Message */
+.form-error {
+  grid-column: 1 / -1;
+  padding: 14px 18px;
+  border: 1px solid #ff8a8a;
+  border-radius: 8px;
+  color: #ffc9c9;
+}
+
+.form-error a,
+.contact-form-wrapper noscript a {
+  color: #fff;
 }
 
 /* Success Message */
