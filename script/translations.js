@@ -460,6 +460,17 @@ function updatePageTitle(lang) {
 
 // Role: Initialize language switcher on page load
 function initLanguage() {
+  // Role: cash.html and season.html are embedded in index.html, whose own button controls the language.
+  // A second button inside the frame would sit under the page navigation, so drop it and follow the parent.
+  if (window.self !== window.top) {
+    document.getElementById('langToggle')?.remove();
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'lang' && translations[e.newValue]) setLanguage(e.newValue);
+    });
+    setLanguage(currentLang);
+    return;
+  }
+
   let langBtn;
 
   // Check if button already exists (e.g., in card-details.html)
