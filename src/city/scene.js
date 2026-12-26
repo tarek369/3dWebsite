@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { decode, buildCity, flat, ribbon, blockRing } from './geo.js';
 import { sunVector } from './sun.js';
+import { along } from './traffic.js';
 
 const NIGHT = '#071320', ACCENT = '#ff6b2c';
 const mix = (a, b, t) => a + (b - a) * t;
@@ -27,13 +28,18 @@ float blockShadow(vec3 n){
   return (t1>max(t0,.3)) ? 1. : 0.;
 }`;
 const CUT = {
-  solid: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
+  solid: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
   points: 'if(sweep()<60.)discard;', block: 'if(gl_FragCoord.x<uWipe*uWidth)discard;', below: 'if(!inLens())discard;', none: '',
 };
 function patch(m, cut, lit = false) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(modelMatrix*vec4(position,1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+#else
+vP=(modelMatrix*vec4(position,1.)).xyz;
+#endif`);
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('void main() {', 'void main() {' + CUT[cut]);
     if (lit) f = f
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -119,7 +125,45 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 950, bottom: -950, near: 100, far: 5000 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = small ? 3 : 2; sun.target.position.set(80, 0, -20);
   const hemi = new T.HemisphereLight(0x9cc0e6, 0x2a3a4c, 2); scene.add(sun, sun.target, hemi);
 
-  const api = { city, cam, canvas, renderer, dirty: true, snowing: false, U };
+  // Traffic: one instanced car body, and one instanced patch of light per car that shares the same positions.
+  let traffic = null, cars, glow, moveCars = () => {};
+  const addTraffic = (sim) => {
+    const N = sim.max, t = [], quad = (...p) => { for (const i of [0, 1, 2, 0, 2, 3]) t.push(...p[i]); };
+    const hull = (x0, x1, y0, y1, w, x2 = x0, x3 = x1, w2 = w) => { // a box that may taper towards the roof
+      const a = [[x0, y0, -w], [x1, y0, -w], [x1, y0, w], [x0, y0, w]], b = [[x2, y1, -w2], [x3, y1, -w2], [x3, y1, w2], [x2, y1, w2]];
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(a[i], b[i], b[j], a[j]); } quad(b[3], b[2], b[1], b[0]);
+    };
+    hull(-2.8, 2.8, .3, 1.15, 1.15); hull(-2.2, 1.3, 1.15, 1.9, 1.05, -1.6, .6, .85);
+    cars = new T.InstancedMesh(geometry(t), patch(lambert(0xffffff, { side: T.DoubleSide }), 'cars', true), N); cars.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    const paint = ['#e8edf2', '#cfd8e0', '#8e9cab', '#46566a', '#1d2a3a', '#7f94ad', '#5a3a3f'].map((c) => new T.Color(c)); for (let i = 0; i < N; i++) cars.setColorAt(i, paint[i * 7919 % 97 % paint.length]);
+    const g = new T.PlaneGeometry(50, 8).rotateX(-Math.PI / 2), speed = new T.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage); g.setAttribute('speed', speed);
+    glow = new T.InstancedMesh(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+      vertexShader: 'attribute float speed; varying vec3 vP; varying vec2 q; varying float v; void main(){ q=position.xz; v=speed; vec3 p=position; p.y=.6; vP=(modelMatrix*instanceMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+      fragmentShader: HEAD.replace('varying vec3 vP;', 'varying vec3 vP; varying vec2 q; varying float v;') + `
+        void main(){ ${CUT.cars}
+          float f=q.x-2.6, r=-q.x-2.6, w=q.y*q.y;
+          vec3 head=vec3(1.,.9,.72)*step(0.,f)*(exp(-w/(.5+f*.35))*exp(-f/8.)*.9+exp(-w*.7-f*f*.8)*2.2);
+          vec3 tail=vec3(1.,.1,.06)*step(0.,r)*(exp(-w*.9)*exp(-r/(1.+v*9.))*1.1+exp(-w*.6-r*r*.8)*2.4);
+          float edge=smoothstep(25.,17.,abs(q.x))*smoothstep(4.,2.5,abs(q.y));
+          gl_FragColor=vec4((head+tail)*edge*uNight*mix(1.,.35,smoothstep(700.,2200.,distance(vP,cameraPosition))),1.);
+          #include <colorspace_fragment>
+        }` }), N);
+    glow.instanceMatrix = cars.instanceMatrix; glow.renderOrder = 3;
+    for (const m of [cars, glow]) { m.frustumCulled = false; scene.add(m); } cars.receiveShadow = true;
+    const q = {}, m = cars.instanceMatrix.array;
+    moveCars = () => {
+      const n = Math.min(N, sim.cars.length);
+      for (let i = 0, o = 0; i < n; i++, o += 16) {
+        const c = sim.cars[i], z = Math.max(.01, c.size); along(c.path, c.s, q); c.yaw ??= Math.atan2(q.dy, q.dx); // turn the body smoothly
+        let d = Math.atan2(q.dy, q.dx) - c.yaw; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; c.yaw += d * .25; const x = Math.cos(c.yaw) * z, y = Math.sin(c.yaw) * z;
+        m[o] = x; m[o + 1] = 0; m[o + 2] = -y; m[o + 4] = 0; m[o + 5] = z; m[o + 6] = 0; m[o + 8] = y; m[o + 9] = 0; m[o + 10] = x; m[o + 12] = q.x; m[o + 13] = .25; m[o + 14] = -q.y; m[o + 15] = 1; speed.array[i] = c.v / 14;
+      }
+      cars.count = glow.count = n; cars.instanceMatrix.needsUpdate = speed.needsUpdate = true;
+    };
+    traffic = sim; api.traffic = sim; moveCars();
+  };
+
+  const api = { addTraffic, city, cam, canvas, renderer, dirty: true, snowing: false, U };
   const col = (h) => new T.Color(h);
   api.setLight = ({ alt, az }, weather) => {
     const day = smooth(-6, 14, alt), up = smooth(-.8, 2.5, alt), warm = 1 - smooth(3, 28, alt), veil = { clear: 0, overcast: .92, snow: .85, fog: .8 }[weather] ?? 0;
@@ -147,7 +191,10 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     cam.fov = a < 1.25 ? Math.min(74, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(2.2, 1.25 / a)) * 180 / Math.PI) : fov;
     cam.setViewOffset(w, h, -shift[0] * w, -shift[1] * h, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); api.dirty = true;
   };
+  /** Move the traffic on by dt seconds. */
+  api.drive = (dt) => { if (traffic) { traffic.advance(dt); moveCars(); } };
   api.render = (dt = 0) => {
+    if (traffic) glow.visible = U.uNight.value > 0;
     if (api.snowing && dt) { const p = flakes.geometry.attributes.position; for (let i = 1; i < fl.length; i += 3) { fl[i] -= dt * 26; fl[i - 1] += dt * 5; if (fl[i] < -210) { fl[i] += 420; fl[i - 1] -= 80; } } p.needsUpdate = true; }
     const d = new T.Vector3(); cam.getWorldDirection(d); flakes.position.copy(cam.position).addScaledVector(d, 330); renderer.render(scene, cam); api.dirty = false;
   };

@@ -12,9 +12,9 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 - `src/components/` holds page bodies, shared by `src/pages/` (English) and `src/pages/et/` (Estonian).
 - `src/city/app.js` handles the page: scroll, controls, state, starting and stopping the 3D.
 - `src/city/scene.js` handles Three.js: geometry, materials, light. It loads only after the page does.
-- `src/city/sun.js` and `geo.js` are pure functions, covered by `tests/city.test.mjs`.
+- `src/city/sun.js`, `geo.js` and `traffic.js` are pure functions, covered by `tests/`.
 - `api/contact.js` is the enquiry endpoint. It is CommonJS, so keep `"type": "module"` out of `package.json`.
-- `tools/` rebuilds the city data (`build-buildings.py` for buildings; `fetch-overture.py`, then `build-city.py` for streets, water and parks) and the stills (`stills.mjs`). Rerun the stills after changing how the model looks.
+- `tools/` rebuilds the city data (`build-buildings.py` for buildings; `fetch-overture.py`, then `build-city.py` for streets, water and parks; `build-traffic.py` for the road network) and the stills (`stills.mjs`). Rerun the stills after changing how the model looks.
 - `res/` and `images/` hold media from the previous site. They are not published.
 
 ## Rules

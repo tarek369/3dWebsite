@@ -7,7 +7,7 @@ import { services } from '../content/services.js';
 const { lang } = Astro.props, t = home[lang], pre = lang === 'et' ? '/et' : '';
 const dial = Array.from({ length: 24 }, (_, h) => { const a = (h - 12) * 15 * Math.PI / 180, l = h % 6 ? 6 : 12; return [120 + Math.sin(a) * 74, 120 - Math.cos(a) * 74, 120 + Math.sin(a) * (74 - l), 120 - Math.cos(a) * (74 - l)].map((v) => v.toFixed(1)); });
 const range = (id, label, min, max, step = 1) => ({ id, label, min, max, step });
-const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, slow: t.slow, open: t.open, stop: t.stop, attachNone: t.contact.attachNone, weather: t.time.w, same: t.decide.same, none: t.decide.none, less: t.decide.less(777), hm: t.decide.hm(0).replace(/\d+/g, '#'), height: t.time.height, view: t.decide.view, city: t.decide.city, block: t.decide.height };
+const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, slow: t.slow, open: t.open, stop: t.stop, pause: t.traffic.pause, play: t.traffic.play, attachNone: t.contact.attachNone, weather: t.time.w, same: t.decide.same, none: t.decide.none, less: t.decide.less(777), hm: t.decide.hm(0).replace(/\d+/g, '#'), height: t.time.height, view: t.decide.view, city: t.decide.city, block: t.decide.height };
 ---
 <Base lang={lang} title={t.title} desc={t.desc} path="/" bodyClass="home" ld={[{ '@type': 'ProfessionalService', name: '3DXENON', url: 'https://www.3dxenon.com/', parentOrganization: { '@id': 'https://www.3dxenon.com/#organization' }, areaServed: 'EE', serviceType: services.map((s) => s.en.h) }]}>
   <Fragment slot="head">
@@ -23,7 +23,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/arrival-s.webp" /><img src="/stills/arrival.webp" alt={t.stills.arrival} width="1600" height="900" fetchpriority="high" /></picture>
     <div class="intro"><h1>{t.h1}</h1><p>{t.lead}</p><p><a class="btn" href="#contact">{t.cta}</a></p></div>
     <div class="strip live-only"><label for="hero-hour">{t.hour}</label><output data-out="when" for="hero-hour"></output><input id="hero-hour" type="range" min="0" max="23.75" step="0.25" data-bind="hour" /></div>
-    <p class="mode note"><span id="mode-text" role="status"></span> <button type="button" id="mode" class="link" hidden></button></p>
+    <p class="mode note"><span id="mode-text" role="status"></span> <button type="button" id="mode" class="link" hidden></button><span class="flow" hidden> {t.traffic.label}. <button type="button" id="traffic" class="link"></button></span></p>
   </section>
 
   <section class="scene" id="model" data-scene="time">
@@ -45,6 +45,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
         <fieldset class="chips"><legend>{t.time.weather}</legend>{Object.entries(t.time.w).map(([k, v]) => <label><input type="radio" name="weather" value={k} checked={k === 'clear'} /><span>{v}</span></label>)}</fieldset>
       </div>
       <ul class="compare still-only">{t.compare.map(([k, a, b]) => <li><picture><img src={`/stills/${k}-s.webp`} alt="" width="800" height="1000" loading="lazy" /></picture><strong>{a}</strong> {b}</li>)}</ul>
+      <p class="chips live-only"><label><input type="checkbox" id="traffic2" checked /><span>{t.traffic.label}</span></label></p>
       <p class="note">{t.time.note}</p>
     </div>
   </section>

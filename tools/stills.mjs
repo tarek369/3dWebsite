@@ -13,6 +13,7 @@ const run = async (small) => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const [w, h] = small ? [800, 1000] : [1600, 900], p = await b.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce', deviceScaleFactor: 1.5 });
   await p.goto('http://localhost:4321/'); await p.click('#mode'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  await p.waitForFunction(() => window.__city.api.traffic, null, { timeout: 20000 });
   for (const [name, [scene, d, t]] of Object.entries(shots)) {
     if (only.length && !only.includes(name)) continue;
     const url = await p.evaluate(({ scene, d, t, small }) => {

@@ -41,7 +41,7 @@ dl{display:grid;gap:2px}dt{font-size:.875rem;color:var(--mute)}dd{font-weight:60
 fieldset{border:0}legend{font-size:.9375rem;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button,.chips label span{display:block;background:transparent;border:1px solid #6d879f;color:var(--ink);padding:5px 12px;border-radius:99px;font-size:.9375rem;line-height:1.4}.chips label{position:relative;cursor:pointer;float:left}.chips input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .chips button:hover,.chips label:hover span{border-color:#fff}.chips input:checked+span,.chips button[aria-pressed=true]{background:var(--ink);color:var(--night);border-color:var(--ink)}.chips input:focus-visible+span{outline:3px solid var(--sun);outline-offset:3px}
-fieldset.chips{display:block}fieldset.chips label{margin:0 8px 8px 0}
+.live .panel .chips.live-only{display:flex}fieldset.chips{display:block}fieldset.chips label{margin:0 8px 8px 0}
 [class^=k-]:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;border:1px solid #071320;background:var(--c)}.k-water{--c:#5cc8ff}.k-heat{--c:#ffb38a}.k-sewer{--c:#9aa7b5}.k-power{--c:#f4e285}.k-data{--c:#c9b6ff}.k-tram{--c:#fff}.k-cycle{--c:#7fe0c0}
 .result{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px;font-size:.9375rem}.result dl{grid-template-columns:1fr 1fr}.result dd{font-size:1.625rem;letter-spacing:-.02em}.result .hot dd{color:var(--signal)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px}
@@ -64,7 +64,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 @media(max-width:800px){
  .wide{display:none}.hero{padding-top:104px;padding-bottom:170px}.intro p{margin-top:14px;font-size:1.0625rem}
  .live .scene:not(.hero){padding-top:58vh;padding-bottom:12vh;align-items:flex-start}.scene:not(.hero){padding:52vh var(--pad) 48px;min-height:0;align-items:flex-start}.still{bottom:auto;height:62vh}.hero .still{height:100%}
- .dialrow{gap:14px}#dial{width:180px}.offers,.split{grid-template-columns:1fr}.more li{grid-template-columns:1fr}.legend{position:static;padding:10px var(--pad);background:#050e18}.strip{bottom:72px}.foot .fine{margin-left:0}.offers{margin:40px 0}
+ .dialrow{gap:14px}#dial{width:180px}.offers,.split{grid-template-columns:1fr}.more li{grid-template-columns:1fr}.legend{position:static;padding:10px var(--pad);background:#050e18}.strip{bottom:92px}.foot .fine{margin-left:0}.offers{margin:40px 0}
 }
 @media(max-width:360px){.dialrow{flex-direction:column;align-items:flex-start}}
 /* Phones: the model stays in view above the text while its controls are used. The text scrolls behind it. */

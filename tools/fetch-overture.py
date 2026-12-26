@@ -1,6 +1,6 @@
 """Download the central Tallinn extract of Overture Maps (OpenStreetMap-based, ODbL) as JSON.
 
-Usage: python3 tools/fetch-overture.py <output folder> <building|building_part|water|land_use|segment>
+Usage: python3 tools/fetch-overture.py <output folder> <water|land_use|segment|infrastructure>
 Each layer takes up to a minute or two; they can run side by side. Needs: pyarrow, requests, shapely.
 """
 import concurrent.futures as cf, json, re, sys
@@ -9,9 +9,9 @@ import pyarrow.compute as pc, pyarrow.parquet as pq, requests, shapely.geometry,
 BASE, RELEASE = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/', '2026-12-16.0'
 WEST, SOUTH, EAST, NORTH = 24.7400, 59.4325, 24.7720, 59.4450
 LAYERS = {
-    'building': ('buildings', ['id', 'height', 'num_floors', 'roof_shape', 'roof_height', 'names', 'sources']),
-    'building_part': ('buildings', ['id', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height']),
-    'water': ('base', ['subtype']), 'land_use': ('base', ['subtype', 'class']), 'segment': ('transportation', ['subtype', 'class']),
+    'water': ('base', ['subtype']), 'land_use': ('base', ['subtype', 'class']), 
+    'segment': ('transportation', ['id', 'subtype', 'class', 'subclass', 'connectors', 'access_restrictions', 'prohibited_transitions', 'road_flags', 'level_rules']),
+    'infrastructure': ('base', ['subtype', 'class']),
 }
 
 

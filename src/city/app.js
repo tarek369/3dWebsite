@@ -7,7 +7,7 @@ const small = matchMedia('(max-width: 800px)'), calm = matchMedia('(prefers-redu
 const DEFAULT = { x: 340, y: 50, w: 34, d: 24, h: 60, r: 10 };
 const WINDOW = { p: [385.4, 196.6, 10], n: [-.09, -1] };
 const now = tallinnParts(new Date()), today = { y: now.y, m: now.m, d: now.d };
-const st = { date: today, hour: now.h, weather: 'clear', block: { ...DEFAULT }, lens: { x: 75, y: -150, r: 95 }, view: false, wipe: 0, touched: false };
+const st = { date: today, hour: now.h, weather: 'clear', block: { ...DEFAULT }, lens: { x: 75, y: -150, r: 95 }, view: false, wipe: 0, touched: false, traffic: !calm.matches };
 { const i = dayInfo(today); if (sunAt(tallinnInstant(today, now.h)).alt < 3) st.hour = Math.round((i.noon + 1) * 4) / 4; }
 const q = new URLSearchParams(location.search);
 if (/^\d{4}-\d\d-\d\d$/.test(q.get('d') || '')) { const [y, m, d] = q.get('d').split('-').map(Number); if (m >= 1 && m <= 12 && d >= 1 && d <= 31) st.date = { y, m, d }; }
@@ -25,7 +25,7 @@ const POSES = {
   proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [-.13, 0] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
 };
-let city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '';
+let demand, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false;
 const sections = $$('[data-scene]');
 const months = new Intl.DateTimeFormat(S.lang === 'et' ? 'et-EE' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dateText = () => months.format(Date.UTC(st.date.y, st.date.m - 1, st.date.d));
@@ -42,7 +42,24 @@ function readouts() {
   $$('[data-bind=hour]').forEach((e) => { e.value = st.hour; e.setAttribute('aria-valuetext', clock(st.hour)); }); $('#day').value = Math.min(364, dayOfYear(st.date)); $('#day').setAttribute('aria-valuetext', dateText());
   return sun;
 }
-function light() { const sun = readouts(); city?.setLight(sun, st.weather); wake(); }
+function light() { const sun = readouts(); city?.setLight(sun, st.weather); busy(); wake(); }
+/** Traffic volume follows the chosen hour and day. When traffic is paused, the cars are placed for that hour and stand still. */
+function busy() {
+  const t = city?.traffic; if (!t) return; const { y, m, d } = st.date, day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  t.setLevel(demand(st.hour, day === 0 || day === 6)); if (!st.traffic) { for (let i = 0; i < 60; i++) t.step(.05); city.drive(.001); }
+}
+async function addTraffic() {
+  try {
+    const [m, data] = await Promise.all([import('./traffic.js'), fetch((root.dataset.base || '/') + 'city/traffic.json').then((r) => r.json())]);
+    demand = m.demand; const weak = small.matches || (navigator.hardwareConcurrency || 8) <= 4, sim = new m.Traffic(data, { max: small.matches ? 240 : weak ? 420 : 700 });
+    city.traffic = sim; busy(); sim.populate(); for (let i = 0; i < 100; i++) sim.step(.05); city.addTraffic(sim); pace(); wake();
+  } catch (e) { console.info('Traffic not started:', e.message); }
+}
+/** Show whether traffic is moving on every control that starts or stops it. */
+function pace() { const ready = !!city?.traffic, b = $('#traffic'); b.textContent = st.traffic ? S.pause : S.play; b.parentElement.hidden = !(ready && live); $('#traffic2').checked = st.traffic; }
+const setTraffic = (on) => { st.traffic = on; pace(); wake(); };
+/** The model is hidden behind the services section, so nothing needs to move. */
+const covered = () => { const r = $('#services').getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; };
 const solid = () => { const ring = geo.blockRing(st.block), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return { h: st.block.h, base: 0, rings: [ring], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; };
 /** Minutes of direct sun at the watched window, in five-minute steps. */
 function windowSun() {
@@ -92,7 +109,10 @@ function pose(k) {
 function onScene() { city.setLens(scene === 'below' ? st.lens : null); proposal(); document.body.dataset.at = scene; }
 
 function frame(t) {
-  raf = 0; const gap = t - last, dt = Math.min(.1, gap / 1000); last = t; const goal = target();
+  raf = 0; const driving = city.traffic && st.traffic && !covered(), pulse = t - beat; beat = t;
+  // With nothing but traffic moving, phones draw every second frame to save battery.
+  if (idle30 && small.matches && driving && t - last < 28) return wake();
+  const gap = t - last, dt = Math.min(.1, gap / 1000); last = t; const goal = target();
   let moving = false;
   if (!cur || calm.matches) cur = goal; else {
     const k = 1 - Math.exp(-dt * 5); let d = 0;
@@ -102,12 +122,13 @@ function frame(t) {
   city.setCamera(cur);
   if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 5.2 : 1)); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
   const snowing = city.snowing && !calm.matches && scene !== 'below';
-  city.render(snowing ? dt : 0); doors();
-  // Lower the resolution if this device cannot keep up.
-  if (gap > 5 && gap < 400) { frames++; slow += gap; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); } } }
-  if (moving || snowing) wake(); else frames = slow = 0;
+  if (driving) city.drive(gap / 1000);
+  city.render(snowing ? dt : 0); doors(); idle30 = !moving && !snowing;
+  // Lower the resolution and the number of cars if this device cannot keep up.
+  if (pulse > 5 && pulse < 400) { frames++; slow += pulse; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); if (city.traffic) city.traffic.max = Math.max(80, Math.round(city.traffic.max * .75)); } } }
+  if (moving || snowing || driving) wake(); else frames = slow = 0;
 }
-function wake() { if (live && !raf && !document.hidden) raf = requestAnimationFrame((t) => { if (t - last > 400) last = t - 16; frame(t); }); }
+function wake() { if (live && !raf && !document.hidden) raf = requestAnimationFrame((t) => { if (t - last > 400) last = beat = t - 16; frame(t); }); }
 function doors() {
   const on = scene === 'proof' && $('#services').getBoundingClientRect().top > innerHeight * .6;
   $$('.door').forEach((d) => { const p = on ? city.project(JSON.parse(d.dataset.at)) : { on: false }; d.hidden = !p.on; if (p.on) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; });
@@ -127,12 +148,14 @@ async function start(asked) {
     }
     live = true; root.classList.add('live'); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
     if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; }
+    if (!city.traffic) addTraffic(); else pace();
     cur = null; target(); onScene(); light(); if (location.hash === '#decide' && q.has('b')) touch();
   } catch (e) { console.info('3D model not started:', e.message); stop(S.failed); }
   btn.disabled = false;
 }
-function stop(msg) { live = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; }
+function stop(msg) { live = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; pace(); }
 
+$('#traffic').addEventListener('click', () => setTraffic(!st.traffic)); $('#traffic2').addEventListener('change', (e) => setTraffic(e.target.checked));
 $('#mode').addEventListener('click', () => live ? stop('') : start(true));
 addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
 new ResizeObserver(() => { if (city) { city.resize(dpr); wake(); } }).observe(canvas);

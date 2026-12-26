@@ -37,6 +37,14 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
   }
   await p.close();
 }
+{ // Traffic moves, can be paused, stops when hidden behind the page, and stays still with reduced motion.
+  const p = await b.newPage({ viewport: { width: 500, height: 600 } }); await p.goto(base + '/?3d=1&t=17'); await p.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 });
+  const clock = () => p.evaluate(() => window.__city.api.traffic.time), runs = async () => { const t = await clock(); await p.waitForTimeout(2500); return await clock() > t; };
+  say(await runs(), 'traffic moves'); await p.click('#traffic'); await p.waitForTimeout(600); say(!await runs() && !await p.isChecked('#traffic2'), 'pausing stops the traffic'); await p.click('#traffic');
+  await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('#services').offsetTop + 100); }); await p.waitForTimeout(3000); say(!await runs(), 'traffic stops while the model is covered'); await p.close();
+  const q = await b.newPage({ viewport: { width: 500, height: 600 }, reducedMotion: 'reduce' }); await q.goto(base + '/'); await q.click('#mode'); await q.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 }); await q.waitForTimeout(800);
+  const t = await q.evaluate(() => window.__city.api.traffic.time); await q.waitForTimeout(1500); say(t === await q.evaluate(() => window.__city.api.traffic.time) && await q.isVisible('#traffic'), 'reduced motion: cars stand still until asked'); await q.close();
+}
 { // The form reports success only on a confirmed reply.
   const p = await b.newPage(); let reply = { status: 503, body: '{"ok":false}' }, sent; await p.route('**/api/contact', (r) => { sent = r.request().postDataJSON(); r.fulfill({ contentType: 'application/json', ...reply }); });
   await p.goto(base + '/contact/'); await p.click('#enquiry button[type=submit]'); say(await p.evaluate(() => document.activeElement.id === 'f-name') && !sent, 'empty form is stopped, focus moves to the first problem');
