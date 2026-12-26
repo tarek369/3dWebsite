@@ -66,7 +66,7 @@ vP=(modelMatrix*vec4(position,1.)).xyz;
         float up=smoothstep(.45,.8,wn.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*uSnow*.92);`)
       .replace('#include <aomap_fragment>', `
         vec2 q=(vP.xz+wn.xz*4.)/2048.+.5; float ao=texture2D(uAO,vec2(q.x,1.-q.y)).r; ao=mix(1.,ao,step(abs(q.x-.5),.49)*step(abs(q.y-.5),.49));
-        ao=mix(max(ao,.25),1.,up>.5&&vP.y>1.7?1.:smoothstep(0.,32.,vP.y));
+        ao=mix(max(ao,mix(.5,.25,uNight)),1.,up>.5&&vP.y>1.7?1.:smoothstep(0.,32.,vP.y));
         reflectedLight.indirectDiffuse*=ao;
         float bs=blockShadow(wn); vec3 lost=reflectedLight.directDiffuse*bs; reflectedLight.directDiffuse-=lost;
         reflectedLight.indirectDiffuse+=uAccent*dot(lost,vec3(.45))*uDirect;`)
@@ -117,7 +117,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     list.forEach(([x, y], i) => o.setMatrixAt(i, m.makeTranslation(x, .5, -y))); o.frustumCulled = false; o.renderOrder = 2; scene.add(o); return o;
   };
   const g = buildCity(city.buildings, small ? 28 : 14); await rest();
-  const homesMesh = mesh(g.tri, patch(lambert(0xc6ced6, { side: T.DoubleSide }), 'solid', true), true); homesMesh.geometry.setAttribute('tone', new T.Float32BufferAttribute(g.tone, 1));
+  const homesMesh = mesh(g.tri, patch(lambert(0xdde3e8, { side: T.DoubleSide }), 'solid', true), true); homesMesh.geometry.setAttribute('tone', new T.Float32BufferAttribute(g.tone, 1));
   // The sky follows the camera: haze at the horizon, a deeper colour above, and a glow around the sun.
   const sky = new T.Mesh(new T.SphereGeometry(8000, 32, 24), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
@@ -126,14 +126,14 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x869db2), 'ground', true));
+  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0xa9bac8), 'ground', true));
   const layer = (color, list, y, fn, offset) => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), 'ground', true)); };
   const lawn = layer(0x6f8f78, city.green, .1, (p, y, t) => flat(p, y, t), -1);
-  layer(0xa9b2ba, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
-  layer(0x4d5d6e, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
-  layer(0xd3dbe2, city.crossing, .24, zebra, -2.6);
+  layer(0xc5ced6, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
+  layer(0x74869a, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
+  layer(0xf2f5f8, city.crossing, .24, zebra, -2.6);
   const waterMesh = layer(0x244058, city.water, .3, (p, y, t) => flat(p, y, t), -3);
-  waterMesh.material = patch(lambert(0x173d58, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');
+  waterMesh.material = patch(lambert(0x2f6d92, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');
   await rest(); const crowns = plant(city.tree), lamps = light(city.lamp);
 
   await rest(); const lines = new T.LineSegments(geometry(g.line, false), patch(new T.LineBasicMaterial({ color: 0x8fb9da, transparent: true, opacity: .5 }), 'lines'));
@@ -168,8 +168,8 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   const N = small ? 900 : 2200, fl = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) fl[i] = (Math.random() - .5) * (i % 3 === 1 ? 420 : 1100);
   const flakes = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(fl, 3)), new T.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, transparent: true, opacity: .75, fog: false })); flakes.frustumCulled = false; flakes.visible = false; scene.add(flakes);
 
-  const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; const sz = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(sz, sz);
-  Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 950, bottom: -950, near: 100, far: 5000 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = small ? 3 : 2; sun.target.position.set(80, 0, -20);
+  const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; const sz = Math.min(4096, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(sz, sz);
+  Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 950, bottom: -950, near: 100, far: 5000 }); sun.shadow.bias = -.0004; sun.shadow.radius = 1.6; sun.shadow.normalBias = 2; sun.target.position.set(80, 0, -20);
   const hemi = new T.HemisphereLight(0x9cc0e6, 0x2a3a4c, 2); scene.add(sun, sun.target, hemi);
 
   // Traffic: one instanced car body, and one instanced patch of light per car that shares the same positions.
@@ -217,7 +217,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       if (crowd) moveCrowd();
       const n = Math.min(N, sim.cars.length);
       for (let i = 0, o = 0; i < n; i++, o += 16) {
-        const c = sim.cars[i], z = Math.max(.01, c.size); along(c.path, c.s, q); c.yaw ??= Math.atan2(q.dy, q.dx); // turn the body smoothly
+        const c = sim.cars[i], z = 1.25 * Math.max(.01, c.size); along(c.path, c.s, q); c.yaw ??= Math.atan2(q.dy, q.dx); // turn the body smoothly
         let d = Math.atan2(q.dy, q.dx) - c.yaw; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; c.yaw += d * .25; const x = Math.cos(c.yaw) * z, y = Math.sin(c.yaw) * z;
         m[o] = x; m[o + 1] = 0; m[o + 2] = -y; m[o + 4] = 0; m[o + 5] = z; m[o + 6] = 0; m[o + 8] = y; m[o + 9] = 0; m[o + 10] = x; m[o + 12] = q.x; m[o + 13] = .25; m[o + 14] = -q.y; m[o + 15] = 1; speed.array[i] = c.v / 14;
       }
@@ -239,10 +239,10 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     const day = smooth(-6, 14, alt), up = smooth(-.8, 2.5, alt), warm = 1 - smooth(3, 28, alt), veil = { clear: 0, overcast: .92, snow: .85, fog: .8 }[weather] ?? 0;
     const v = sunVector({ alt: Math.max(alt, 1.2), az });
     sun.position.set(80 + v[0] * 2500, v[1] * 2500, -20 + v[2] * 2500);
-    sun.color.copy(col('#fff3e2').lerp(col('#ffb070'), warm)); sun.intensity = up * mix(3, 4.4, warm) * (1 - veil);
-    hemi.color.copy(col('#3d5f8c').lerp(col('#a9c8e8'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#3b4d61'), day)); hemi.intensity = mix(2.1, mix(1.25, 1.75, warm), day) * (1 + veil * .35);
-    const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#71879a' : '#6f9dc4').lerp(col('#5f86ab'), dull ? 0 : warm), air);
-    U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#4d6377' : '#1f5a92').lerp(col('#173f69'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
+    sun.color.copy(col('#fff3e2').lerp(col('#ffb070'), warm)); sun.intensity = up * mix(3.1, 4.3, warm) * (1 - veil);
+    hemi.color.copy(col('#3d5f8c').lerp(col('#cbdcec'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#8494a3'), day)); hemi.intensity = mix(1.5, mix(1.9, 2.9, warm), day) * (1 + veil * .35);
+    const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#aebdc9' : '#bcd7ea').lerp(col('#c3d3e0'), dull ? 0 : warm), air);
+    U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#8fa3b3' : '#5f9fd2').lerp(col('#6d9fc9'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
     // Leaves come out in spring and fall in October; the grass fades with them.
     const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.material.color.copy(col('#66696f').lerp(col('#66885f'), leaf)); lawn.material.color.copy(col('#75857a').lerp(col('#6f9a70'), leaf));
     [scene.fog.near, scene.fog.far] = weather === 'fog' ? [250, 1150] : weather === 'snow' ? [450, 1900] : [1100, 3600];

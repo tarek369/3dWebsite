@@ -15,6 +15,21 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
     say(over <= 0 && !v.length && !errs.length, `${width} ${path} overflow ${over}, axe ${v.length ? v.join('; ') : 0}, console ${errs.splice(0).join('; ') || 0}`);
   }
 }));
+// Text must stay readable on the see-through layers. The checker cannot see the 3D picture, so a plain colour stands in for the hardest case behind the glass:
+// a dark street by day, a lit street at night. On phones the three model scenes stand on a plain light page, at any hour.
+for (const [width, height, hour, behind, scope] of [[1440, 900, 13, '#3a4a5c', '.home'], [1440, 900, 18, '#5a6470', '.home'], [375, 760, 18, '', '[data-scene=time],[data-scene=below],[data-scene=decide]']]) {
+  const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }); await p.goto(base + `/?t=${hour}`); await p.click('#mode'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  await p.evaluate(axe); const v = await p.evaluate(([behind, scope]) => { if (behind) document.documentElement.style.background = behind; return axe.run({ include: scope.split(',') }, { runOnly: ['color-contrast'] }).then((r) => r.violations.flatMap((x) => x.nodes.map((n) => `${n.target} ${n.any[0]?.data?.contrastRatio}`))); }, [behind, scope]);
+  say(await p.evaluate(() => document.documentElement.classList.contains('night')) === (hour === 18) && !v.length, `${width} at ${hour}:00: text contrast on the layers ${v.length ? v.slice(0, 8).join('; ') : 'ok'}`); await p.close();
+}
+// The text card and the control bar fit on the screen together and leave most of the city free.
+for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [1440, 900, '/'], [1440, 900, '/et/']]) {
+  const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }); await p.goto(base + path); await p.click('#mode'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  for (const scene of ['time', 'below', 'decide', 'proof']) {
+    const r = await p.evaluate((n) => { const s = document.querySelector(`.scene[data-scene=${n}]`); scrollTo({ top: s.offsetTop + 100, behavior: 'instant' }); const [a, b] = ['.card', '.dock'].map((q) => s.querySelector(q).getBoundingClientRect()); return { ok: a.top >= 60 && a.bottom < b.top && b.bottom <= innerHeight, share: Math.round((a.width * a.height + b.width * b.height) / innerWidth / innerHeight * 100) }; }, scene);
+    say(r.ok && r.share <= 38, `${width}x${height} ${path} ${scene}: card and bar fit and cover ${r.share}%`);
+  } await p.close();
+}
 { // Keyboard: every focusable element is reachable, and the controls respond.
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
   await p.focus('#hand'); const a = await p.getAttribute('#hand', 'aria-valuenow'); await p.keyboard.press('ArrowRight'); say(a !== await p.getAttribute('#hand', 'aria-valuenow'), 'dial moves with arrow keys');

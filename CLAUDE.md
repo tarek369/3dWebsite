@@ -25,6 +25,7 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 - Add any new dataset, font or library to the licence table in `src/components/Data.astro`.
 - The page must stay complete without WebGL and with reduced motion. Never intercept scrolling.
 - Orange is for the call to action and for whatever the visitor has added to the city. Do not use it elsewhere.
+- The theme is light. Overlays on the model use the variables in `site.css` and turn dark only when the chosen hour is after sunset. Keep overlays small and see-through: one text card and one control bar per scene.
 
 ## How the model works
 

@@ -34,63 +34,59 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
 
   <section class="scene" id="model" data-scene="time">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/dec-s.webp" /><img src="/stills/dec.webp" alt={t.stills.time} width="1600" height="900" loading="lazy" /></picture>
-    <div class="panel">
-      <h2>{t.time.h}</h2><p>{t.time.p}</p>
-      <div class="live-only">
-        <div class="dialrow">
-          <svg id="dial" viewBox="0 0 240 240">
-            <circle cx="120" cy="120" r="92" class="night" /><path id="dayarc" class="day" />
-            {dial.map(([a, b, c, d]) => <line x1={a} y1={b} x2={c} y2={d} class="tick" />)}
-            <text x="120" y="117" class="big" data-out="clock"></text><text x="120" y="139" class="sub" data-out="alt"></text>
-            <g id="hand" role="slider" tabindex="0" aria-label={t.time.dial} aria-valuemin="0" aria-valuemax="23.75"><circle r="22" class="hit" /><circle r="11" class="knob" /></g>
-          </svg>
-          <dl><dt>{t.time.daylight}</dt><dd data-out="len"></dd><dt>{t.time.rise}</dt><dd data-out="rise"></dd><dt>{t.time.set}</dt><dd data-out="set"></dd></dl>
-        </div>
-        <p class="chips" role="group" aria-label={t.time.presets}>{[['dec', 12, 21], ['mar', 3, 20], ['jun', 6, 21], ['today', 0, 0]].map(([k, m, d]) => <button type="button" data-date={`${m}-${d}`}>{t.time[k]}</button>)}</p>
-        <p class="field"><label for="day">{t.date} <output data-out="date" aria-live="off"></output></label><input id="day" type="range" min="0" max="364" data-bind="day" /></p>
+    <div class="stage">
+      <div class="card"><h2>{t.time.h}</h2><p>{t.time.p}</p>
+        <ul class="compare still-only">{t.compare.map(([k, a, b]) => <li><picture><img src={`/stills/${k}-s.webp`} alt="" width="800" height="1000" loading="lazy" /></picture><strong>{a}</strong> {b}</li>)}</ul>
+        <p class="note">{t.time.note}</p></div>
+      <div class="dock live-only">
+        <svg id="dial" viewBox="0 0 240 240">
+          <circle cx="120" cy="120" r="92" class="night-ring" /><path id="dayarc" class="day" />
+          {dial.map(([a, b, c, d]) => <line x1={a} y1={b} x2={c} y2={d} class="tick" />)}
+          <text x="120" y="134" class="big" data-out="clock"></text>
+          <g id="hand" role="slider" tabindex="0" aria-label={t.time.dial} aria-valuemin="0" aria-valuemax="23.75"><circle r="34" class="hit" /><circle r="14" class="knob" /></g>
+        </svg>
+        <dl class="facts"><div><dt>{t.time.daylight}</dt><dd data-out="len"></dd></div><div><dt>{t.time.height}</dt><dd data-out="alt"></dd></div><div><dt>{t.time.rise}</dt><dd data-out="rise"></dd></div><div><dt>{t.time.set}</dt><dd data-out="set"></dd></div></dl>
+        <div class="grow"><p class="field"><label for="day">{t.date} <output data-out="date" aria-live="off"></output></label><input id="day" type="range" min="0" max="364" data-bind="day" /></p>
+          <p class="chips" role="group" aria-label={t.time.presets}>{[['dec', 12, 21], ['mar', 3, 20], ['jun', 6, 21], ['today', 0, 0]].map(([k, m, d]) => <button type="button" data-date={`${m}-${d}`}>{t.time[k]}</button>)}</p></div>
         <fieldset class="chips"><legend>{t.time.weather}</legend>{Object.entries(t.time.w).map(([k, v]) => <label><input type="radio" name="weather" value={k} checked={k === 'clear'} /><span>{v}</span></label>)}</fieldset>
       </div>
-      <ul class="compare still-only">{t.compare.map(([k, a, b]) => <li><picture><img src={`/stills/${k}-s.webp`} alt="" width="800" height="1000" loading="lazy" /></picture><strong>{a}</strong> {b}</li>)}</ul>
-      <p class="note">{t.time.note}</p>
     </div>
   </section>
 
-  <section class="scene right" data-scene="below">
+  <section class="scene" data-scene="below">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/below-s.webp" /><img src="/stills/below.webp" alt={t.stills.below} width="1600" height="900" loading="lazy" /></picture>
-    <div class="panel">
-      <h2>{t.below.h}</h2><p>{t.below.p}</p>
-      <div class="live-only">
-        <fieldset class="chips"><legend>{t.below.layers}</legend>{Object.entries(t.below.l).map(([k, v]) => <label><input type="checkbox" data-layer={k} checked /><span class={'k-' + k}>{v}</span></label>)}</fieldset>
-        <p class="note">{t.below.hint}</p>
-        <details><summary>{t.below.sliders}</summary>{[range('lx', t.below.x, -400, 500, 5), range('ly', t.below.y, -500, 400, 5)].map((r) => <p class="field"><label for={r.id}>{r.label}</label><input id={r.id} type="range" min={r.min} max={r.max} step={r.step} data-lens={r.id[1]} /></p>)}</details>
+    <div class="stage">
+      <div class="card"><h2>{t.below.h}</h2><p>{t.below.p}</p><p class="note">{t.below.note}</p></div>
+      <div class="dock live-only">
+        <fieldset class="chips grow"><legend>{t.below.layers}</legend>{Object.entries(t.below.l).map(([k, v]) => <label><input type="checkbox" data-layer={k} checked /><span class={'k-' + k}>{v}</span></label>)}</fieldset>
+        <div><p class="note">{t.below.hint}</p>
+          <details><summary>{t.below.sliders}</summary><div class="pop">{[range('lx', t.below.x, -400, 500, 5), range('ly', t.below.y, -500, 400, 5)].map((r) => <p class="field"><label for={r.id}>{r.label}</label><input id={r.id} type="range" min={r.min} max={r.max} step={r.step} data-lens={r.id[1]} /></p>)}</div></details></div>
       </div>
-      <p class="note">{t.below.note}</p>
     </div>
   </section>
 
   <section class="scene" id="decide" data-scene="decide">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/decide-s.webp" /><img src="/stills/decide.webp" alt={t.stills.decide} width="1600" height="900" loading="lazy" /></picture>
-    <div class="panel">
-      <h2>{t.decide.h}</h2><p>{t.decide.p}</p>
-      <div class="live-only">
-        <div class="result"><p>{t.decide.sun}, <span data-out="date"></span></p><dl><div><dt>{t.decide.without}</dt><dd data-out="before"></dd></div><div class="hot"><dt>{t.decide.with}</dt><dd data-out="after"></dd></div></dl><p data-out="verdict" role="status"></p><p data-out="streets" role="status"></p></div>
-        <p class="field"><label for="b-h">{t.decide.height} <output data-out="tall" for="b-h" aria-live="off"></output></label><input id="b-h" type="range" min="8" max="120" step="2" data-block="h" /></p>
-        <p class="field"><label for="wiper">{t.decide.wipe}</label><input id="wiper" type="range" min="0" max="100" value="0" aria-describedby="wh" /><span class="note" id="wh">{t.decide.wipeHint}</span></p>
-        <details><summary>{t.decide.more}</summary><p class="note">{t.decide.hint}</p><div class="grid2">{[range('w', t.decide.width + ', m', 12, 90, 2), range('x', t.decide.east, -500, 700, 5), range('y', t.decide.north, -550, 450, 5), range('r', t.decide.turn, -90, 90, 5)].map((r) => <p class="field"><label for={'b-' + r.id}>{r.label}</label><input id={'b-' + r.id} type="range" min={r.min} max={r.max} step={r.step} data-block={r.id} /></p>)}</div></details>
-        <p class="chips"><button type="button" id="view" aria-pressed="false">{t.decide.view}</button><button type="button" id="reset">{t.decide.reset}</button></p>
+    <div class="stage">
+      <div class="card"><h2>{t.decide.h}</h2><p>{t.decide.p}</p><p data-out="streets" role="status"></p><p class="still-only">{t.decideStill}</p><p class="note">{t.decide.note}</p></div>
+      <div class="dock live-only">
+        <div class="result"><p>{t.decide.sun}, <span data-out="date"></span></p><dl><div><dt>{t.decide.without}</dt><dd data-out="before"></dd></div><div class="hot"><dt>{t.decide.with}</dt><dd data-out="after"></dd></div></dl><p class="sr" data-out="verdict" role="status"></p></div>
+        <div class="grow pair">
+          <p class="field"><label for="b-h">{t.decide.height} <output data-out="tall" for="b-h" aria-live="off"></output></label><input id="b-h" type="range" min="8" max="120" step="2" data-block="h" /></p>
+          <p class="field"><label for="wiper">{t.decide.wipe}</label><input id="wiper" type="range" min="0" max="100" value="0" aria-describedby="wh" /><span class="sr" id="wh">{t.decide.wipeHint}</span></p>
+          <p class="chips"><button type="button" id="view" aria-pressed="false">{t.decide.view}</button><button type="button" id="reset">{t.decide.reset}</button></p>
+          <details><summary>{t.decide.more}</summary><div class="pop"><p class="note">{t.decide.hint}</p>{[range('w', t.decide.width + ', m', 12, 90, 2), range('x', t.decide.east, -500, 700, 5), range('y', t.decide.north, -550, 450, 5), range('r', t.decide.turn, -90, 90, 5)].map((r) => <p class="field"><label for={'b-' + r.id}>{r.label}</label><input id={'b-' + r.id} type="range" min={r.min} max={r.max} step={r.step} data-block={r.id} /></p>)}</div></details>
+        </div>
+        <a class="btn" href="#contact" id="ask">{t.decide.ask}</a>
       </div>
-      <p class="still-only">{t.decideStill}</p>
-      <p class="ask"><a class="btn" href="#contact" id="ask">{t.decide.ask}</a></p>
-      <p class="note">{t.decide.note}</p>
     </div>
   </section>
 
-  <section class="scene right" id="work" data-scene="proof">
+  <section class="scene" id="work" data-scene="proof">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/proof-s.webp" /><img src="/stills/proof.webp" alt={t.stills.proof} width="1600" height="900" loading="lazy" /></picture>
-    <div class="panel">
-      <h2>{t.proof.h}</h2>
-      <ul class="worklist">{work.map((w, i) => <li><a href={`${pre}/work/${w.slug}/`} data-door={i}><strong>{w[lang].title}</strong><span>{w[lang].type}</span></a></li>)}</ul>
-      <p class="note live-only">{t.proof.p}</p>
+    <div class="stage">
+      <div class="card"><h2>{t.proof.h}</h2><p class="note live-only">{t.proof.p}</p></div>
+      <ul class="dock worklist">{work.map((w, i) => <li><a href={`${pre}/work/${w.slug}/`} data-door={i}><strong>{w[lang].title}</strong><span>{w[lang].type}</span></a></li>)}</ul>
     </div>
   </section>
 
@@ -103,7 +99,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
 
   <section class="scene right" id="contact" data-scene="contact">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/contact-s.webp" /><img src="/stills/contact.webp" alt={t.stills.contact} width="1600" height="900" loading="lazy" /></picture>
-    <div class="panel"><h2>{t.contact.h}</h2><p>{t.contact.p}</p><Form lang={lang} attach /></div>
+    <div class="card wide-card"><h2>{t.contact.h}</h2><p>{t.contact.p}</p><Form lang={lang} attach /></div>
   </section>
   <p class="legend">{t.legend}. <span class="flow" hidden><button type="button" class="link" data-traffic></button></span> © Maa- ja Ruumiamet 2026, OpenStreetMap, Overture Maps. <a href={pre + '/data/'}>{t.data}</a></p>
   {process.env.VERCEL_ENV === 'preview' && <SpeedTest />}

@@ -19,10 +19,10 @@ if (['clear', 'overcast', 'snow', 'fog'].includes(q.get('w'))) st.weather = q.ge
 /** Camera for each scene: eye and target in metres, x east, y up, z south. */
 const POSES = {
   arrival: { eye: [620, 330, 980], at: [-60, 10, -20], fov: 30, shift: [.11, .12] },
-  time: { eye: [330, 640, 830], at: [40, 0, -70], fov: 34, shift: [.13, 0] },
-  below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [-.14, 0] },
-  decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.14, 0] },
-  proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [-.13, 0] },
+  time: { eye: [330, 640, 830], at: [40, 0, -70], fov: 34, shift: [.1, -.05] },
+  below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [.08, -.06] },
+  decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.08, -.04] },
+  proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [0, 0] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
 };
 let intro = null, demand, touches, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false, routeKey = 'null';
@@ -42,7 +42,7 @@ function readouts() {
   $$('[data-bind=hour]').forEach((e) => { e.value = st.hour; e.setAttribute('aria-valuetext', clock(st.hour)); }); $('#day').value = Math.min(364, dayOfYear(st.date)); $('#day').setAttribute('aria-valuetext', dateText());
   return sun;
 }
-function light() { const sun = readouts(); city?.setLight(sun, st.weather, dayOfYear(st.date)); busy(); wake(); }
+function light() { const sun = readouts(); root.classList.toggle('night', sun.alt < 0); city?.setLight(sun, st.weather, dayOfYear(st.date)); busy(); wake(); }
 /** Traffic volume follows the chosen hour and day. When traffic is paused, the cars are placed for that hour and stand still. */
 function busy() {
   const t = city?.traffic; if (!t) return; const { y, m, d } = st.date, day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -143,7 +143,7 @@ function sunrise(v) {
 }
 /** Labels that belong to a place in the model. They are placed beside it and hidden when they would cover text. */
 function tags() {
-  const text = [...$$('.intro > *, .strip, .panel, .mode, .legend')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width), floor = document.querySelector('.top').offsetHeight, band = getComputedStyle(canvas).zIndex === '3' ? innerHeight * .44 : innerHeight, used = [];
+  const text = [...$$('.intro > *, .strip, .card, .dock, .mode, .legend')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width), floor = document.querySelector('.top').offsetHeight, band = getComputedStyle(canvas).zIndex === '3' ? innerHeight * .44 : innerHeight, used = [];
   for (const e of $$('.tag')) {
     const k = e.dataset.tag, b = st.block, on = k === 'place' ? ['arrival', 'time'].includes(scene) && reveal < 0 : scene === 'decide' && !st.view;
     const p = on ? city.project(k === 'place' ? JSON.parse(e.dataset.at) : k === 'block' ? [b.x, b.y, b.h] : WINDOW.p) : { on: false }; e.hidden = !p.on; if (!p.on) continue;

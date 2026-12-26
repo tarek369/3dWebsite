@@ -1,12 +1,12 @@
 ---
 // Shown on Vercel test versions only (see Home.astro). Compares the frame rate with and without traffic on the visitor's device.
 ---
-<button id="speed" type="button">Test version: test speed on this device</button>
-<style>#speed{position:fixed;right:8px;top:76px;z-index:60;background:#fff;color:#071320;border:0;border-radius:3px;padding:8px 14px;max-width:calc(100% - 16px)}</style>
+<button id="speed" type="button">Speed test</button>
+<style>#speed{position:fixed;right:8px;top:76px;z-index:60;background:#fff;color:#071320;border:0;border-radius:3px;padding:3px 12px;font-size:.875rem;max-width:calc(100% - 16px)}</style>
 <script is:inline>
 {const b=document.getElementById('speed');b.onclick=async()=>{const c=window.__city;if(!document.documentElement.classList.contains('live')||!c.api.traffic){if(!document.documentElement.classList.contains('live'))document.getElementById('mode').click();b.textContent='Starting the model, tap again in a moment';return}
 b.disabled=true;b.textContent='Measuring, about 9 seconds';const was=c.st.traffic,T=c.api.traffic,k=document.getElementById('city');c.api.setReveal(1);
-const run=on=>new Promise(done=>{const keep=T.cars;c.st.traffic=false;if(!on)T.cars=[];const g=[];let l=performance.now();const t0=l;const f=t=>{g.push(t-l);const dt=(t-l)/1000;l=t;if(on)c.api.drive(dt);else c.api.showTraffic(false);c.api.render(0);if(t-t0<4000)requestAnimationFrame(f);else{T.cars=keep;c.api.showTraffic(true);const s=g.slice(5).sort((x,y)=>x-y);done([Math.round(1000*s.length/s.reduce((x,y)=>x+y,0)),Math.round(1000/s[Math.floor(s.length*.95)])])}};requestAnimationFrame(f)});
+const run=on=>new Promise(done=>{const keep=T.cars;c.st.traffic=false;if(!on)T.cars=[];const g=[];let l=performance.now();const t0=l;const f=t=>{g.push(t-l);const dt=(t-l)/1000;l=t;if(on)c.api.drive(dt);else c.api.showTraffic(false);c.api.render(0);if(t-t0<4000)requestAnimationFrame(f);else{T.cars=keep;c.api.showTraffic(true);const s=g.slice(5).sort((x,y)=>x-y);done([Math.round(1000*s.length/s.reduce((x,y)=>x+y,0)),Math.round((n=>1000*n/s.slice(-n).reduce((x,y)=>x+y,0))(Math.max(1,Math.ceil(s.length*.01))))])}};requestAnimationFrame(f)});
 const off=await run(false),on=await run(true);c.st.traffic=was;c.refresh();
-b.textContent=`Without traffic ${off[0]} fps (slowest ${off[1]}). With traffic (${T.cars.length} cars) ${on[0]} fps (slowest ${on[1]}). ${k.width} × ${k.height}`;b.disabled=false}}
+b.textContent=`Without traffic ${off[0]} fps (slowest 1%: ${off[1]}). With traffic (${T.cars.length} cars) ${on[0]} fps (slowest 1%: ${on[1]}). ${k.width} × ${k.height}`;b.disabled=false}}
 </script>

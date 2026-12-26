@@ -5,7 +5,7 @@ const f = [['name', 'text', 'name', 100, true], ['email', 'email', 'email', 254,
 ---
 <form class="form" id="enquiry" novalidate data-t={JSON.stringify({ bad: t.bad, ok: t.ok, err: t.err, send: t.send, sending: t.sending })}>
   {f.map(([id, type, ac, max, req]) => <p class="field"><label for={'f-' + id}>{t[id]}</label><input id={'f-' + id} name={id} type={type} autocomplete={ac} maxlength={max} required={req} aria-describedby={req ? 'e-' + id : undefined} />{req && <span class="error" id={'e-' + id}></span>}</p>)}
-  <p class="field"><label for="f-message">{t.message}</label><textarea id="f-message" name="message" rows="4" maxlength="4000" required aria-describedby="e-message"></textarea><span class="error" id="e-message"></span></p>
+  <p class="field"><label for="f-message">{t.message}</label><textarea id="f-message" name="message" rows="3" maxlength="4000" required aria-describedby="e-message"></textarea><span class="error" id="e-message"></span></p>
   <p class="trap" aria-hidden="true"><label for="f-url">Company URL</label><input id="f-url" name="company_url" tabindex="-1" autocomplete="off" /></p>
   {attach && <div class="attach live-only"><label class="check"><input type="checkbox" id="attach" /> {t.attach}</label><p id="scenario" class="note" data-title={t.scenario} data-link={t.link}>{t.attachNone}</p></div>}
   <button class="btn" type="submit">{t.send}</button>
