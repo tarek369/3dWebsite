@@ -27,7 +27,7 @@ test('a 60 m block shades a point to its north, not to its south', () => {
   assert.equal(blocked(solid, [0, 600, 2], v), false); // the shadow ends at about 472 m
 });
 test('city data decodes, and the watched window is outdoors', () => {
-  const c = decode(JSON.parse(readFileSync('public/city/tallinn.json')));
+  const c = decode(...['tallinn', 'buildings'].map((n) => JSON.parse(readFileSync(`public/city/${n}.json`))));
   assert.ok(c.buildings.length > 2000); assert.ok(c.buildings.every((b) => b.h > b.base && b.rings[0].length > 2));
   assert.equal(footprintAt(c.buildings, 385.4, 196.6), undefined);
   const g = buildCity(c.buildings); assert.equal(g.tri.length % 9, 0); assert.ok(!g.tri.some(Number.isNaN));

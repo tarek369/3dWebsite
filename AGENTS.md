@@ -1,6 +1,6 @@
-# AGENTS.md
+# CLAUDE.md
 
-Guidance for coding agents when working in this repository.
+Guidance for Claude Code when working in this repository.
 
 ## What this is
 
@@ -14,7 +14,7 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 - `src/city/scene.js` handles Three.js: geometry, materials, light. It loads only after the page does.
 - `src/city/sun.js` and `geo.js` are pure functions, covered by `tests/city.test.mjs`.
 - `api/contact.js` is the enquiry endpoint. It is CommonJS, so keep `"type": "module"` out of `package.json`.
-- `tools/` rebuilds the city data (`fetch-overture.py`, then `build-city.py`) and the stills (`stills.mjs`). Rerun the stills after changing how the model looks.
+- `tools/` rebuilds the city data (`build-buildings.py` for buildings; `fetch-overture.py`, then `build-city.py` for streets, water and parks) and the stills (`stills.mjs`). Rerun the stills after changing how the model looks.
 - `res/` and `images/` hold media from the previous site. They are not published.
 
 ## Rules
@@ -29,7 +29,7 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 ## How the model works
 
 - Coordinates are metres from 59.4385 N, 24.7540 E: x east, y up, -z north. Data files use +y for north.
-- `public/city/tallinn.json` stores footprints and heights as small integers; triangles are made in the browser.
+- `public/city/buildings.json` stores roof faces (Estonian open licence) and `tallinn.json` stores the OpenStreetMap layers (ODbL). Keep them separate. Walls and triangles are made in the browser.
 - The proposed building's shadow is calculated exactly in the shader, so it can be tinted and wiped without a second shadow map.
 - Drawing happens only when something changes. If the frame rate drops, the resolution is lowered.
 - Devices without a GPU get the stills. Add `?3d=1` to force the model, as the tests do.

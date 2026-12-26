@@ -58,13 +58,13 @@ function patch(m, cut, lit = false) {
 const geometry = (a, normals = true) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); if (normals) g.computeVertexNormals(); return g; };
 
 export async function createCity(canvas, { base = '/', small = false, onLost } = {}) {
-  const [data, ao] = await Promise.all([
-    fetch(base + 'city/tallinn.json').then((r) => { if (!r.ok) throw new Error('city data ' + r.status); return r.json(); }),
+  const load = (n) => fetch(`${base}city/${n}.json`).then((r) => { if (!r.ok) throw new Error('city data ' + r.status); return r.json(); });
+  const [map, homes, ao] = await Promise.all([load('tallinn'), load('buildings'),
     new T.TextureLoader().loadAsync(base + 'city/ao.webp'),
   ]);
   // Short pauses between the heavy steps keep the page responsive on phones.
   const rest = () => new Promise((r) => setTimeout(r));
-  const city = decode(data); await rest();
+  const city = decode(map, homes); await rest();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); onLost?.(); });
