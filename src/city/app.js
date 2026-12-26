@@ -18,14 +18,14 @@ if (['clear', 'overcast', 'snow', 'fog'].includes(q.get('w'))) st.weather = q.ge
 
 /** Camera for each scene: eye and target in metres, x east, y up, z south. */
 const POSES = {
-  arrival: { eye: [620, 330, 980], at: [-60, 10, -20], fov: 30, shift: [.06, .12] },
-  time: { eye: [330, 640, 830], at: [40, 0, 0], fov: 34, shift: [.13, 0] },
+  arrival: { eye: [620, 330, 980], at: [-60, 10, -20], fov: 30, shift: [.11, .12] },
+  time: { eye: [330, 640, 830], at: [40, 0, -70], fov: 34, shift: [.13, 0] },
   below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [-.14, 0] },
   decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.14, 0] },
   proof: { eye: [-900, 330, 560], at: [60, 10, -10], fov: 32, shift: [-.13, 0] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
 };
-let demand, touches, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false, routeKey = 'null';
+let intro = null, demand, touches, city, geo, live = false, cur, reveal = -1, scene = 'arrival', raf = 0, last = 0, beat = 0, slow = 0, frames = 0, dpr = 1, base = null, baseKey = '', idle30 = false, routeKey = 'null';
 const sections = $$('[data-scene]');
 const months = new Intl.DateTimeFormat(S.lang === 'et' ? 'et-EE' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dateText = () => months.format(Date.UTC(st.date.y, st.date.m - 1, st.date.d));
@@ -37,12 +37,12 @@ function readouts() {
   out('date', dateText()); out('clock', clock(st.hour)); out('alt', alt); out('when', `${dateText()}, ${clock(st.hour)}`);
   out('len', hm(i.minutes)); out('rise', clock(i.rise)); out('set', clock(i.set));
   const pt = (h, r) => { const a = (h - 12) * 15 * Math.PI / 180; return [120 + Math.sin(a) * r, 120 - Math.cos(a) * r]; };
-  const [a, b] = [pt(i.rise, 92), pt(i.set, 92)]; $('#dayarc').setAttribute('d', `M${a}A92 92 0 ${i.set - i.rise > 12 ? 1 : 0} 1 ${b}`);
+  const [a, b] = [pt(i.rise, 92), pt(i.set, 92)]; root.style.setProperty('--rise', i.rise / .2375 + '%'); root.style.setProperty('--set', i.set / .2375 + '%'); $('#dayarc').setAttribute('d', `M${a}A92 92 0 ${i.set - i.rise > 12 ? 1 : 0} 1 ${b}`);
   const h = $('#hand'); h.setAttribute('transform', `translate(${pt(st.hour, 92)})`); h.setAttribute('aria-valuenow', st.hour.toFixed(2)); h.setAttribute('aria-valuetext', `${clock(st.hour)}, ${S.height} ${alt}`);
   $$('[data-bind=hour]').forEach((e) => { e.value = st.hour; e.setAttribute('aria-valuetext', clock(st.hour)); }); $('#day').value = Math.min(364, dayOfYear(st.date)); $('#day').setAttribute('aria-valuetext', dateText());
   return sun;
 }
-function light() { const sun = readouts(); city?.setLight(sun, st.weather); busy(); wake(); }
+function light() { const sun = readouts(); city?.setLight(sun, st.weather, dayOfYear(st.date)); busy(); wake(); }
 /** Traffic volume follows the chosen hour and day. When traffic is paused, the cars are placed for that hour and stand still. */
 function busy() {
   const t = city?.traffic; if (!t) return; const { y, m, d } = st.date, day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -62,7 +62,7 @@ function reroute() {
   const shut = t.setBlock(ring, touches); city.showClosed(shut); out('streets', shut.length ? S.reroute : ''); if (!st.traffic) { for (let i = 0; i < 40; i++) t.step(.05); city.drive(.001); }
 }
 /** Show whether traffic is moving on every control that starts or stops it. */
-function pace() { const ready = !!city?.traffic, b = $('#traffic'); b.textContent = st.traffic ? S.pause : S.play; b.parentElement.hidden = !(ready && live); $('#traffic2').checked = st.traffic; }
+function pace() { const ready = !!city?.traffic; for (const b of $$('[data-traffic]')) { b.textContent = st.traffic ? S.pause : S.play; b.parentElement.hidden = !(ready && live); } }
 const setTraffic = (on) => { st.traffic = on; pace(); wake(); };
 /** The model is hidden behind the services section, so nothing needs to move. */
 const covered = () => { const r = $('#services').getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; };
@@ -81,7 +81,7 @@ function proposal() {
   if (city) {
     const on = scene === 'decide'; city.setBlock(on ? st.block : null, on ? st.wipe : 0); city.setPin(on && !st.view ? WINDOW.p : null);
     reroute(); const w = $('#wipe'); w.style.left = st.wipe * 100 + '%'; w.hidden = !(on && st.wipe > 0 && st.wipe < 1);
-    const [a, b] = windowSun(); out('before', hm(a)); out('after', hm(b)); out('verdict', !a ? S.none : a === b ? S.same : S.less.replace('777', a - b));
+    out('size', `${st.block.h} m`); out('tall', `${st.block.h} m`); const [a, b] = windowSun(); out('before', hm(a)); out('after', hm(b)); out('verdict', !a ? S.none : a === b ? S.same : S.less.replace('777', a - b));
   }
   wake();
 }
@@ -126,15 +126,34 @@ function frame(t) {
     d += Math.abs(goal.fov - cur.fov) * 10; cur.fov += (goal.fov - cur.fov) * k; moving = d > .4;
   }
   city.setCamera(cur);
-  if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 5.2 : 1)); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
+  if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 4.4 : 1)); sunrise(v); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
   const snowing = city.snowing && !calm.matches && scene !== 'below';
   if (driving) city.drive(gap / 1000);
-  city.render(snowing ? dt : 0); doors(); idle30 = !moving && !snowing;
+  city.render(snowing ? dt : 0); doors(); tags(); idle30 = !moving && !snowing;
   // Lower the resolution and the number of cars if this device cannot keep up.
   if (pulse > 5 && pulse < 400) { frames++; slow += pulse; if (frames === 40) { const avg = slow / 40; frames = slow = 0; if (avg > (small.matches ? 30 : 20) && dpr > .7) { dpr = Math.max(.7, dpr * .8); city.resize(dpr); if (city.traffic) city.traffic.max = Math.max(80, Math.round(city.traffic.max * .75)); if (city.traffic) for (const k of ['walk', 'bike']) city.traffic.life.max[k] = Math.round(city.traffic.life.max[k] * .75); } } }
   if (moving || snowing || driving) wake(); else frames = slow = 0;
 }
 function wake() { if (live && !raf && !document.hidden) raf = requestAnimationFrame((t) => { if (t - last > 400) last = beat = t - 16; frame(t); }); }
+/** While the city is drawn for the first time, the sun moves from morning to the chosen hour, and the slider moves with it. */
+function sunrise(v) {
+  if (!intro) return; if (scene !== 'arrival') v = 1; const e = 1 - (1 - v) ** 2;
+  st.hour = v === 1 ? intro.to : Math.round((intro.from + (intro.to - intro.from) * e) * 20) / 20; if (v === 1) intro = null;
+  if (st.hour !== sunrise.last) { sunrise.last = st.hour; light(); }
+}
+/** Labels that belong to a place in the model. They are placed beside it and hidden when they would cover text. */
+function tags() {
+  const text = [...$$('.intro > *, .strip, .panel, .mode, .legend')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width), floor = document.querySelector('.top').offsetHeight, band = getComputedStyle(canvas).zIndex === '3' ? innerHeight * .44 : innerHeight, used = [];
+  for (const e of $$('.tag')) {
+    const k = e.dataset.tag, b = st.block, on = k === 'place' ? ['arrival', 'time'].includes(scene) && reveal < 0 : scene === 'decide' && !st.view;
+    const p = on ? city.project(k === 'place' ? JSON.parse(e.dataset.at) : k === 'block' ? [b.x, b.y, b.h] : WINDOW.p) : { on: false }; e.hidden = !p.on; if (!p.on) continue;
+    const w = e.offsetWidth, h = e.offsetHeight, y = p.y - h - 14, taken = band === innerHeight ? [...text, ...used] : used;
+    // Centred on its point if there is room, otherwise to the right or left of it.
+    const x = [.5, .08, .92].map((f) => p.x - w * f).find((x) => x > 8 && x + w < innerWidth - 8 && y > floor + 4 && y + h < band - 4 && !taken.some((r) => x < r.right + 8 && x + w > r.left - 8 && y < r.bottom + 4 && y + h > r.top - 4));
+    if (x === undefined) { e.hidden = true; continue; } const box = { left: x, right: x + w, top: y, bottom: y + h };
+    used.push(box); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.setProperty('--x', `${(p.x - x).toFixed(1)}px`);
+  }
+}
 function doors() {
   const on = scene === 'proof' && $('#services').getBoundingClientRect().top > innerHeight * .6;
   $$('.door').forEach((d) => { const p = on ? city.project(JSON.parse(d.dataset.at)) : { on: false }; d.hidden = !p.on; if (p.on) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; });
@@ -153,19 +172,20 @@ async function start(asked) {
       city.resize(dpr); await city.compile();
     }
     live = true; root.classList.add('live'); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
-    if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; }
+    if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; const from = dayInfo(st.date).rise + .3; if (!q.has('t') && !st.touched && st.hour > from + .5) { intro = { from, to: st.hour }; st.hour = from; } }
     if (!city.traffic) addTraffic(); else pace();
     cur = null; target(); onScene(); light(); if (location.hash === '#decide' && q.has('b')) touch();
   } catch (e) { console.info('3D model not started:', e.message); stop(S.failed); }
   btn.disabled = false;
 }
-function stop(msg) { live = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; pace(); }
+function stop(msg) { live = false; if (intro) { st.hour = intro.to; intro = null; readouts(); } $$('.tag').forEach((e) => { e.hidden = true; }); cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $$('.door').forEach((d) => { d.hidden = true; }); $('#wipe').hidden = true; pace(); }
 
-$('#traffic').addEventListener('click', () => setTraffic(!st.traffic)); $('#traffic2').addEventListener('change', (e) => setTraffic(e.target.checked));
+$$('[data-traffic]').forEach((b) => b.addEventListener('click', () => setTraffic(!st.traffic)));
+$('#ask').addEventListener('click', () => { if (live) { touch(); $('#attach').checked = true; } });
 $('#mode').addEventListener('click', () => live ? stop('') : start(true));
 addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
 new ResizeObserver(() => { if (city) { city.resize(dpr); wake(); } }).observe(canvas);
-$$('[data-bind=hour]').forEach((e) => e.addEventListener('input', () => { st.hour = +e.value; light(); touch(); }));
+$$('[data-bind=hour]').forEach((e) => e.addEventListener('input', () => { intro = null; st.hour = +e.value; light(); touch(); }));
 $('#day').addEventListener('input', (e) => { st.date = fromDayOfYear(st.date.y, +e.target.value); light(); proposal(); touch(); });
 $$('[data-date]').forEach((b) => b.addEventListener('click', () => { const [m, d] = b.dataset.date.split('-').map(Number); st.date = m ? { y: today.y, m, d } : today; const i = dayInfo(st.date); if (st.hour < i.rise + .5 || st.hour > i.set - .5) st.hour = Math.round((i.noon + 1) * 4) / 4; light(); proposal(); touch(); }));
 $$('[name=weather]').forEach((r) => { r.checked = r.value === st.weather; r.addEventListener('change', () => { st.weather = r.value; light(); touch(); }); });
@@ -182,11 +202,11 @@ $('#wiper').addEventListener('input', (e) => { st.wipe = e.target.value / 100; p
 $('#view').addEventListener('click', (e) => { st.view = !st.view; e.target.setAttribute('aria-pressed', String(st.view)); e.target.textContent = st.view ? S.city : S.view; proposal(); });
 $('#reset').addEventListener('click', () => { st.block = { ...DEFAULT }; st.wipe = 0; $('#wiper').value = 0; proposal(); touch(); });
 // Pointing at the model moves the lens or the building. Touch uses taps only, so swipes always scroll.
-let drag = false;
-const point = (e) => { const p = city?.pick(e.clientX, e.clientY); if (!p) return; const c = (v, a, b) => Math.min(b, Math.max(a, Math.round(v))); if (scene === 'below') { st.lens.x = c(p.x, -400, 500); st.lens.y = c(p.y, -500, 400); lens(); } else if (scene === 'decide' && !st.view) { st.block.x = c(p.x, -500, 700); st.block.y = c(p.y, -550, 450); proposal(); touch(); } };
+let drag = false, grip = [0, 0];
+const point = (e) => { const p = city?.pick(e.clientX, e.clientY); if (!p) return; const c = (v, a, b) => Math.min(b, Math.max(a, Math.round(v))); if (scene === 'below') { st.lens.x = c(p.x, -400, 500); st.lens.y = c(p.y, -500, 400); lens(); } else if (scene === 'decide' && !st.view) { st.block.x = c(p.x + grip[0], -500, 700); st.block.y = c(p.y + grip[1], -550, 450); $('#drag').hidden = true; proposal(); touch(); } };
 canvas.addEventListener('pointermove', (e) => { if (live && e.pointerType === 'mouse' && (scene === 'below' || drag)) point(e); });
-canvas.addEventListener('pointerdown', (e) => { if (live && e.pointerType === 'mouse' && scene === 'decide') { drag = true; canvas.setPointerCapture(e.pointerId); point(e); } });
-canvas.addEventListener('pointerup', () => { drag = false; }); canvas.addEventListener('click', (e) => live && point(e));
+canvas.addEventListener('pointerdown', (e) => { if (live && e.pointerType === 'mouse' && scene === 'decide') { drag = true; canvas.setPointerCapture(e.pointerId); const p = city.pick(e.clientX, e.clientY); grip = p && city.onBlock(e.clientX, e.clientY) ? [st.block.x - p.x, st.block.y - p.y] : [0, 0]; point(e); } });
+canvas.addEventListener('pointerup', () => { drag = false; }); canvas.addEventListener('click', (e) => { if (live && e.pointerType !== 'mouse') { grip = [0, 0]; point(e); } });
 $$('[data-door]').forEach((a) => { const d = $$('.door')[a.dataset.door]; for (const [n, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) a.addEventListener(n, () => d.classList.toggle('on', v)); });
 
 readouts(); proposal();

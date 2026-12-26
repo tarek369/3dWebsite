@@ -22,6 +22,10 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
   say(/2026|\d+ m/.test(await p.textContent('#scenario')) && (await p.getAttribute('#scenario a', 'href')).includes('b='), 'the chosen scenario is offered as an attachment with a link');
   await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('#decide').offsetTop + 150); }); await p.waitForTimeout(2500);
   const at = () => p.inputValue('#b-x'), x0 = await at(), y0 = await p.evaluate(() => scrollY); await p.mouse.move(900, 500); await p.mouse.down(); await p.mouse.move(1000, 450, { steps: 4 }); await p.mouse.up(); say(x0 !== await at(), `dragging moves the block (${x0} to ${await at()})`);
+  { // Picking the block up by its side must not make it jump, and its label stays with it.
+    await p.waitForTimeout(1200); const c = await p.evaluate(() => { const b = window.__city.st.block; return window.__city.api.project([b.x, b.y, b.h * .7]); }), u = await at();
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); say(u === await at() && await p.isVisible('.tag.yours'), `picking up the block leaves it in place (${u} to ${await at()}), label shown`);
+  }
   await p.mouse.wheel(0, 300); await p.waitForTimeout(600); say(await p.evaluate(() => scrollY) > y0, 'the wheel scrolls the page while over the model');
   await p.focus('.skip'); const seen = new Set(); let last; for (let i = 0; i < 120; i++) { last = await p.evaluate(() => { const e = document.activeElement; if (!e.dataset.n) e.dataset.n = String(Math.random()); return e.dataset.n; }); if (seen.has(last)) break; seen.add(last); await p.keyboard.press('Tab'); }
   const total = await p.evaluate(() => [...document.querySelectorAll('a[href],button,input,textarea,[tabindex="0"]')].filter((e) => e.tabIndex >= 0 && e.checkVisibility()).length); say(seen.size >= total - 4, `Tab reaches ${seen.size} stops of ${total} focusable elements (radio groups count once)`);
@@ -31,21 +35,26 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
   const p = await b.newPage({ viewport: { width: 375, height: 760 } }); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
   await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
   for (const [sel, scene] of [['#hand', 'time'], ['#day', 'time'], ['[name=weather]', 'time'], ['[data-lens=y]', 'below'], ['#wiper', 'decide'], ['#b-h', 'decide'], ['#b-r', 'decide'], ['#reset', 'decide']]) {
-    await p.focus(sel); await p.waitForTimeout(1500);
+    await p.evaluate((s) => { const d = document.querySelector(s).closest('details'); if (d) d.open = true; }, sel); await p.focus(sel); await p.waitForTimeout(1500);
     const r = await p.evaluate((s) => { const q = document.querySelector(s).getBoundingClientRect(); return { at: document.body.dataset.at, top: Math.round(q.top), bottom: Math.round(q.bottom), z: getComputedStyle(document.querySelector('#city')).zIndex }; }, sel);
     say(r.at === scene && r.z === '3' && r.top >= 334 && r.bottom <= 760, `phone: ${sel} sits below the visible model (scene ${r.at}, ${r.top} to ${r.bottom})`);
   }
   await p.close();
 }
+{ // The opening moves the sun from morning to the chosen hour, and stops as soon as the visitor takes over.
+  const p = await b.newPage({ viewport: { width: 500, height: 400 } }), hour = () => p.evaluate(() => window.__city.st.hour); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
+  const h0 = await hour(); await p.waitForTimeout(1500); const h1 = await hour(); say(h1 > h0, `the sun rises during the opening (${h0.toFixed(2)} to ${h1.toFixed(2)})`);
+  await p.focus('#hero-hour'); await p.keyboard.press('Home'); await p.waitForTimeout(800); say(await hour() === 0, 'the opening gives way to the visitor'); await p.close();
+}
 { // Traffic moves, can be paused, stops when hidden behind the page, and stays still with reduced motion.
   const p = await b.newPage({ viewport: { width: 500, height: 600 } }); await p.goto(base + '/?3d=1&t=17'); await p.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 });
   const clock = () => p.evaluate(() => window.__city.api.traffic.time), runs = async () => { const t = await clock(); await p.waitForTimeout(2500); return await clock() > t; };
-  say(await runs(), 'traffic moves'); await p.click('#traffic'); await p.waitForTimeout(600); say(!await runs() && !await p.isChecked('#traffic2'), 'pausing stops the traffic'); await p.click('#traffic');
+  say(await runs(), 'traffic moves'); await p.click('.mode [data-traffic]'); await p.waitForTimeout(600); say(!await runs(), 'pausing stops the traffic'); await p.click('.mode [data-traffic]');
   await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('#services').offsetTop + 100); }); await p.waitForTimeout(3000); say(!await runs(), 'traffic stops while the model is covered'); await p.close();
   const r = await b.newPage({ viewport: { width: 1000, height: 600 } }); await r.goto(base + '/?3d=1&b=50,-144,34,24,60,0#decide'); await r.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 });
   await r.waitForFunction(() => document.querySelector('[data-out=streets]').textContent, null, { timeout: 15000 }); say(await r.evaluate(() => window.__city.api.traffic.net.edges.some((e) => e.closed)), 'a building on a street closes it and says so'); await r.close();
   const q = await b.newPage({ viewport: { width: 500, height: 600 }, reducedMotion: 'reduce' }); await q.goto(base + '/'); await q.click('#mode'); await q.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 }); await q.waitForTimeout(800);
-  const t = await q.evaluate(() => window.__city.api.traffic.time); await q.waitForTimeout(1500); say(t === await q.evaluate(() => window.__city.api.traffic.time) && await q.isVisible('#traffic'), 'reduced motion: cars stand still until asked'); await q.close();
+  const t = await q.evaluate(() => window.__city.api.traffic.time); await q.waitForTimeout(1500); say(t === await q.evaluate(() => window.__city.api.traffic.time) && await q.isVisible('.mode [data-traffic]'), 'reduced motion: cars stand still until asked'); await q.close();
 }
 { // The form reports success only on a confirmed reply.
   const p = await b.newPage(); let reply = { status: 503, body: '{"ok":false}' }, sent; await p.route('**/api/contact', (r) => { sent = r.request().postDataJSON(); r.fulfill({ contentType: 'application/json', ...reply }); });

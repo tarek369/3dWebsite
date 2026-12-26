@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { decode, buildCity, flat, ribbon, blockRing } from './geo.js';
+import { decode, buildCity, flat, ribbon, zebra, blockRing } from './geo.js';
 import { sunVector } from './sun.js';
 import { along } from './traffic.js';
 
@@ -11,10 +11,11 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const U = {
   uAO: { value: null }, uReveal: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) },
   uLens: { value: new T.Vector3(0, 0, 0) }, uBox: { value: new T.Vector4(0, 0, 1, 1) }, uBoxH: { value: new T.Vector2(0, 0) },
-  uWipe: { value: 0 }, uWidth: { value: 1 }, uAccent: { value: new T.Color(ACCENT) }, uDirect: { value: 1 },
+  uWipe: { value: 0 }, uWidth: { value: 1 }, uAccent: { value: new T.Color(ACCENT) }, uDirect: { value: 1 }, uTime: { value: 0 },
+  uSky: { value: new T.Color() }, uHaze: { value: new T.Color() }, uGlow: { value: new T.Color() },
 };
 const HEAD = `
-varying vec3 vP; uniform sampler2D uAO; uniform float uReveal,uSnow,uNight,uWipe,uWidth,uDirect; uniform vec3 uSun,uLens,uAccent; uniform vec4 uBox; uniform vec2 uBoxH;
+varying vec3 vP; uniform sampler2D uAO; uniform float uReveal,uSnow,uNight,uWipe,uWidth,uDirect,uTime; uniform vec3 uSun,uLens,uAccent,uSky,uHaze,uGlow; uniform vec4 uBox; uniform vec2 uBoxH;
 float sweep(){ return dot(vP.xz, vec2(.82,-.57)) + 40.*sin(vP.z*.013) - uReveal; }
 bool inLens(){ return uLens.z>0. && distance(vP.xz,uLens.xy)<uLens.z; }
 // Exact shadow of the proposed block: one ray against one rotated box.
@@ -28,22 +29,40 @@ float blockShadow(vec3 n){
   return (t1>max(t0,.3)) ? 1. : 0.;
 }`;
 const CUT = {
-  solid: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', tram: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
-  points: 'if(sweep()<60.)discard;', block: 'if(gl_FragCoord.x<uWipe*uWidth)discard;', below: 'if(!inLens())discard;', none: '',
+  solid: 'if(sweep()>0.||inLens())discard;', trees: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', tram: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
+  points: 'if(sweep()<60.)discard;', water: 'if(inLens())discard;', block: 'if(gl_FragCoord.x<uWipe*uWidth)discard;', below: 'if(!inLens())discard;', none: '',
 };
+/** Buildings: a shade of their own, muted tiles on pitched roofs, and rows of windows by day and night. */
+const FACADE = `
+  float far=distance(vP,cameraPosition); diffuseColor.rgb*=mix(vec3(.86,.9,.97),vec3(1.08,1.04,.98),vTone);
+  float tiles=smoothstep(.3,.45,wn.y)*(1.-smoothstep(.93,.97,wn.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.23)*mix(.8,1.2,vTone),tiles*.62*(1.-uSnow));
+  float pane=0.,litPane=0.;
+  if(abs(wn.y)<.3&&vP.y>1.5){ vec2 g=vec2(dot(vP.xz,normalize(vec2(-wn.z,wn.x)+1e-5))/3.4,vP.y/3.3),id=floor(g),c=fract(g);
+    float r=fract(sin(dot(id+floor(vP.xz/40.),vec2(12.99,78.23)))*43758.5);
+    pane=step(.28,c.x)*step(c.x,.72)*step(.3,c.y)*step(c.y,.78); float soft=smoothstep(350.,1100.,far);
+    litPane=mix(pane*step(.68,r),.05,soft)*uNight*.85; pane=mix(pane,.21,smoothstep(280.,800.,far)); }
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.5,.6),pane*(1.-uNight*.5));`;
+/** Water: ripples, the sky mirrored at a low angle, and the sun's path. */
+const WATER = `
+  float d=distance(vP,cameraPosition), calmer=1.-smoothstep(200.,1000.,d); vec2 w=vP.xz;
+  vec2 r=vec2(sin(w.x*.21+w.y*.13+uTime*.9)+sin(w.x*.47-w.y*.31-uTime*1.3)*.6, sin(w.y*.24-w.x*.11+uTime*.8)+sin(w.y*.53+w.x*.37+uTime*1.1)*.6);
+  vec3 wn=normalize(vec3(r.x*.03*calmer,1.,r.y*.03*calmer)), eye=normalize(cameraPosition-vP), back=reflect(-eye,wn);
+  float f=.05+.5*pow(1.-max(dot(eye,wn),0.),3.); outgoingLight=mix(outgoingLight*.8,mix(uHaze,uSky,clamp(back.y*1.6,0.,1.)),f);
+  outgoingLight+=uGlow*(pow(max(dot(back,uSun),0.),90.)*1.4+pow(max(dot(back,uSun),0.),12.)*.18)*uDirect;`;
 function patch(m, cut, lit = false) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vP;${cut === 'solid' ? 'attribute float tone; varying float vTone;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>${cut === 'solid' ? '\nvTone=tone;' : ''}
 #ifdef USE_INSTANCING
 vP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
 #else
 vP=(modelMatrix*vec4(position,1.)).xyz;
 #endif`);
-    let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('void main() {', 'void main() {' + CUT[cut]);
+    let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD + (cut === 'solid' ? 'varying float vTone;' : '')).replace('void main() {', 'void main() {' + CUT[cut]);
     if (lit) f = f
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 wn=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(wn,cameraPosition-vP)<0.)wn=-wn;
+        vec3 wn=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(wn,cameraPosition-vP)<0.)wn=-wn; ${cut === 'solid' ? FACADE : ''}
         float up=smoothstep(.45,.8,wn.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*uSnow*.92);`)
       .replace('#include <aomap_fragment>', `
         vec2 q=(vP.xz+wn.xz*4.)/2048.+.5; float ao=texture2D(uAO,vec2(q.x,1.-q.y)).r; ao=mix(1.,ao,step(abs(q.x-.5),.49)*step(abs(q.y-.5),.49));
@@ -51,11 +70,8 @@ vP=(modelMatrix*vec4(position,1.)).xyz;
         reflectedLight.indirectDiffuse*=ao;
         float bs=blockShadow(wn); vec3 lost=reflectedLight.directDiffuse*bs; reflectedLight.directDiffuse-=lost;
         reflectedLight.indirectDiffuse+=uAccent*dot(lost,vec3(.45))*uDirect;`)
-      .replace('#include <emissivemap_fragment>', cut === 'tram' ? 'if(vP.y>1.7&&vP.y<3.1&&abs(wn.y)<.3){ diffuseColor.rgb*=.22; totalEmissiveRadiance+=vec3(1.,.8,.55)*uNight*.75; }' : cut !== 'solid' ? '' : `
-        if(uNight>0.&&abs(wn.y)<.3&&vP.y>1.5){ vec2 g=vec2(dot(vP.xz,normalize(vec2(-wn.z,wn.x)+1e-5))/3.4,vP.y/3.3),id=floor(g),c=fract(g);
-          float r=fract(sin(dot(id+floor(vP.xz/40.),vec2(12.99,78.23)))*43758.5), far=distance(vP,cameraPosition);
-          float win=step(.28,c.x)*step(c.x,.72)*step(.3,c.y)*step(c.y,.78)*step(.72,r);
-          totalEmissiveRadiance+=vec3(1.,.74,.45)*mix(win,.035,smoothstep(350.,1100.,far))*uNight*.8; }`);
+      .replace('#include <emissivemap_fragment>', cut === 'tram' ? 'if(vP.y>1.7&&vP.y<3.1&&abs(wn.y)<.3){ diffuseColor.rgb*=.22; totalEmissiveRadiance+=vec3(1.,.8,.55)*uNight*.75; }' : cut === 'solid' ? 'totalEmissiveRadiance+=vec3(1.,.74,.45)*litPane;' : '');
+    if (cut === 'water') f = f.replace('#include <opaque_fragment>', WATER + '\n#include <opaque_fragment>');
     s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => cut + lit;
@@ -72,22 +88,53 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   const rest = () => new Promise((r) => setTimeout(r));
   const city = decode(map, homes); await rest();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); onLost?.(); });
   ao.flipY = true; ao.colorSpace = T.NoColorSpace; U.uAO.value = ao;
 
-  const scene = new T.Scene(); scene.background = new T.Color(NIGHT); scene.fog = new T.Fog(NIGHT, 900, 3200);
+  const scene = new T.Scene(); scene.fog = new T.Fog(NIGHT, 900, 3200);
   const cam = new T.PerspectiveCamera(30, 1, 2, 9000);
   const lambert = (color, extra) => new T.MeshLambertMaterial({ color, ...extra });
   const mesh = (tri, m, cast = false) => { const o = new T.Mesh(geometry(tri), m); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; };
+  /** Mapped trees: a trunk and a rounded crown each, with a size of its own. */
+  const plant = (list) => {
+    const crown = new T.IcosahedronGeometry(1, 0), p = crown.attributes.position, trunk = new T.CylinderGeometry(.22, .3, 3.4, 5, 1, true).toNonIndexed(), dummy = new T.Object3D();
+    for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = 1 + .16 * Math.sin(x * 9 + y * 5) * Math.cos(z * 8 - y * 4); p.setXYZ(i, x * k, y * k, z * k); } crown.computeVertexNormals();
+    const make = (geo, colour, up) => {
+      const o = new T.InstancedMesh(geo, patch(lambert(0xffffff), 'trees', true), list.length), c = new T.Color(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+      list.forEach(([x, y], i) => { const r = i * 7919 % 97 / 97, s = 2.6 + r * 1.9; dummy.position.set(x, up ? 2.6 + s * 1.05 : 1.7, -y); dummy.rotation.y = r * 6; if (up) dummy.scale.set(s, s * 1.18, s); dummy.updateMatrix(); o.setMatrixAt(i, dummy.matrix); o.setColorAt(i, c.setScalar(.82 + r * .3)); });
+      o.material.color.set(colour); scene.add(o); return o;
+    };
+    make(trunk, 0x5c5650, false); return make(crown, 0x7f8f78, true);
+  };
+  /** Mapped street lamps: a pool of light on the ground after dark. */
+  const light = (list) => {
+    const o = new T.InstancedMesh(new T.PlaneGeometry(34, 34).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      vertexShader: 'varying vec3 vP; varying vec2 q; void main(){ q=position.xz/17.; vP=(instanceMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+      fragmentShader: HEAD + `varying vec2 q; void main(){ ${CUT.cars} float r=dot(q,q); if(r>1.)discard; gl_FragColor=vec4(vec3(1.,.66,.34)*(exp(-r*6.)*.15+exp(-r*300.)*.9)*(1.-r)*uNight*mix(1.,.4,smoothstep(700.,2400.,distance(vP,cameraPosition))),1.);
+        #include <colorspace_fragment>
+      }` }), list.length), m = new T.Matrix4();
+    list.forEach(([x, y], i) => o.setMatrixAt(i, m.makeTranslation(x, .5, -y))); o.frustumCulled = false; o.renderOrder = 2; scene.add(o); return o;
+  };
   const g = buildCity(city.buildings, small ? 28 : 14); await rest();
-  mesh(g.tri, patch(lambert(0xb9c6d3, { side: T.DoubleSide }), 'solid', true), true);
-  await rest(); const ground = []; flat([[[-3500, -3500], [3500, -3500], [3500, 3500], [-3500, 3500]]], 0, ground); mesh(ground, patch(lambert(0x8396a8), 'ground', true));
+  const homesMesh = mesh(g.tri, patch(lambert(0xc6ced6, { side: T.DoubleSide }), 'solid', true), true); homesMesh.geometry.setAttribute('tone', new T.Float32BufferAttribute(g.tone, 1));
+  // The sky follows the camera: haze at the horizon, a deeper colour above, and a glow around the sun.
+  const sky = new T.Mesh(new T.SphereGeometry(8000, 32, 24), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
+    fragmentShader: HEAD + `void main(){ vec3 d=normalize(vP); float up=max(d.y,0.), near=max(dot(normalize(vec3(d.x,0.,d.z)+1e-5),normalize(vec3(uSun.x,0.,uSun.z))),0.);
+      vec3 c=mix(uHaze,uSky,1.-exp(-up*5.5)); c+=uGlow*(pow(near,5.)*exp(-up*9.)*smoothstep(0.,.05,up)*.55+pow(max(dot(d,uSun),0.),700.)*2.)*uDirect;
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
+  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x869db2), 'ground', true));
   const layer = (color, list, y, fn, offset) => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), 'ground', true)); };
-  layer(0x718c8c, city.green, .1, (p, y, t) => flat(p, y, t), -1);
-  layer(0x65788d, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
+  const lawn = layer(0x6f8f78, city.green, .1, (p, y, t) => flat(p, y, t), -1);
+  layer(0xa9b2ba, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
+  layer(0x4d5d6e, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
+  layer(0xd3dbe2, city.crossing, .24, zebra, -2.6);
   const waterMesh = layer(0x244058, city.water, .3, (p, y, t) => flat(p, y, t), -3);
-  waterMesh.material = lambert(0x244058, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  waterMesh.material = patch(lambert(0x173d58, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');
+  await rest(); const crowns = plant(city.tree), lamps = light(city.lamp);
 
   await rest(); const lines = new T.LineSegments(geometry(g.line, false), patch(new T.LineBasicMaterial({ color: 0x8fb9da, transparent: true, opacity: .5 }), 'lines'));
   const points = new T.Points(geometry(g.pts, false), patch(new T.PointsMaterial({ color: 0xbfe0f5, size: 1.5, sizeAttenuation: false, transparent: true, opacity: .75 }), 'points'));
@@ -188,14 +235,17 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
 
   const api = { addTraffic, showClosed, city, cam, canvas, renderer, dirty: true, snowing: false, U };
   const col = (h) => new T.Color(h);
-  api.setLight = ({ alt, az }, weather) => {
+  api.setLight = ({ alt, az }, weather, day365 = 170) => {
     const day = smooth(-6, 14, alt), up = smooth(-.8, 2.5, alt), warm = 1 - smooth(3, 28, alt), veil = { clear: 0, overcast: .92, snow: .85, fog: .8 }[weather] ?? 0;
     const v = sunVector({ alt: Math.max(alt, 1.2), az });
     sun.position.set(80 + v[0] * 2500, v[1] * 2500, -20 + v[2] * 2500);
-    sun.color.copy(col('#fff3e2').lerp(col('#ffb070'), warm)); sun.intensity = up * mix(2.7, 3.8, warm) * (1 - veil);
-    hemi.color.copy(col('#3d5f8c').lerp(col('#a9c8e8'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#3b4d61'), day)); hemi.intensity = mix(1.1, mix(1.05, 1.4, warm), day) * (1 + veil * .35);
-    const sky = col(NIGHT).lerp(col(weather === 'clear' ? '#3f6488' : '#5d7388'), day * .85); scene.background.copy(sky); scene.fog.color.copy(sky);
-    [scene.fog.near, scene.fog.far] = weather === 'fog' ? [250, 1150] : weather === 'snow' ? [450, 1900] : [900, 3200];
+    sun.color.copy(col('#fff3e2').lerp(col('#ffb070'), warm)); sun.intensity = up * mix(3, 4.4, warm) * (1 - veil);
+    hemi.color.copy(col('#3d5f8c').lerp(col('#a9c8e8'), day)); hemi.groundColor.copy(col('#0c1826').lerp(col('#3b4d61'), day)); hemi.intensity = mix(2.1, mix(1.25, 1.75, warm), day) * (1 + veil * .35);
+    const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#71879a' : '#6f9dc4').lerp(col('#5f86ab'), dull ? 0 : warm), air);
+    U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#4d6377' : '#1f5a92').lerp(col('#173f69'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
+    // Leaves come out in spring and fall in October; the grass fades with them.
+    const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.material.color.copy(col('#66696f').lerp(col('#66885f'), leaf)); lawn.material.color.copy(col('#75857a').lerp(col('#6f9a70'), leaf));
+    [scene.fog.near, scene.fog.far] = weather === 'fog' ? [250, 1150] : weather === 'snow' ? [450, 1900] : [1100, 3600];
     U.uSun.value.set(...v); U.uDirect.value = up * (1 - veil); U.uNight.value = 1 - smooth(-3, 4, alt); U.uSnow.value = weather === 'snow' ? 1 : 0;
     flakes.visible = api.snowing = weather === 'snow'; renderer.shadowMap.needsUpdate = true; api.dirty = true;
   };
@@ -205,6 +255,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   api.setBlock = (b, wipe = 0) => { block.visible = !!b; U.uBoxH.value.set(b ? b.h : 0, b ? b.r * Math.PI / 180 : 0); if (b) { U.uBox.value.set(b.x, -b.y, b.w, b.d); block.position.set(b.x, 0, -b.y); block.scale.set(b.w, b.h, b.d); block.rotation.y = b.r * Math.PI / 180; } U.uWipe.value = wipe; api.dirty = true; };
   api.setPin = (p) => { pin.visible = !!p; if (p) pin.position.set(p[0], p[2], -p[1]); api.dirty = true; };
   api.pick = (cx, cy) => { const r = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), cam); const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return p && p.distanceTo(cam.position) < 4000 ? { x: p.x, y: -p.z } : null; };
+  api.onBlock = (cx, cy) => { const r = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), cam); return block.visible && ray.intersectObject(block, false).length > 0; };
   api.project = ([x, y, z]) => { const v = new T.Vector3(x, z, -y).project(cam); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }; };
   let ratio = 1;
   api.resize = (dpr = ratio) => { ratio = dpr; const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; U.uWidth.value = w * dpr; api.dirty = true; };
@@ -217,7 +268,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   /** Move the traffic on by dt seconds. */
   api.drive = (dt) => { if (traffic) { traffic.advance(dt); moveCars(); } };
   api.render = (dt = 0) => {
-    if (traffic) glow.visible = U.uNight.value > 0;
+    lamps.visible = U.uNight.value > 0; sky.position.copy(cam.position); if (traffic) { glow.visible = U.uNight.value > 0; U.uTime.value = traffic.time ?? 0; }
     if (api.snowing && dt) { const p = flakes.geometry.attributes.position; for (let i = 1; i < fl.length; i += 3) { fl[i] -= dt * 26; fl[i - 1] += dt * 5; if (fl[i] < -210) { fl[i] += 420; fl[i - 1] -= 80; } } p.needsUpdate = true; }
     const d = new T.Vector3(); cam.getWorldDirection(d); flakes.position.copy(cam.position).addScaledVector(d, 330); renderer.render(scene, cam); api.dirty = false;
   };

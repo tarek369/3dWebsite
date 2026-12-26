@@ -19,7 +19,7 @@ export function decode(map, homes) {
     }
   });
   const poly = (list) => list.map((rs) => rs.map((r, i) => wind(unpack(r, u), i === 0)));
-  return { buildings, water: poly(map.water), green: poly(map.green), road: map.road.map((r) => ({ w: r[0], p: unpack(r, u, 1) })), tram: map.tram.map((r) => unpack(r, u)), cycle: map.cycle.map((r) => unpack(r, u)) };
+  return { buildings, water: poly(map.water), green: poly(map.green), plaza: poly(map.plaza), tree: unpack(map.tree, u), lamp: unpack(map.lamp, u), crossing: map.crossing.map(([x, y, a, w]) => ({ x: x / u, y: y / u, a: a * Math.PI / 180, w })), road: map.road.map((r) => ({ w: r[0], p: unpack(r, u, 1) })), tram: map.tram.map((r) => unpack(r, u)), cycle: map.cycle.map((r) => unpack(r, u)) };
 }
 
 /** Triangles for a polygon with holes, at height y or at each corner's own height. */
@@ -38,28 +38,34 @@ export function ribbon(p, w, y, out) {
   for (let i = 0; i < p.length - 1; i++) { const [a, b] = [side[i], side[i + 1]]; out.push(...a[0], ...b[0], ...b[1], ...a[0], ...b[1], ...a[1]); }
 }
 
-/** Triangles, edge lines and surface points for every building. */
+/** Zebra stripes across a street, each stripe pointing along it. */
+export function zebra({ x, y, a, w }, h, out) {
+  const c = Math.cos(a), s = Math.sin(a), at = (l, k) => [x + c * l - s * k, h, -(y + s * l + c * k)];
+  for (let k = -w / 2 + .5; k < w / 2 - .5; k += 1.3) { const p = [at(-1.6, k), at(1.6, k), at(1.6, k + .7), at(-1.6, k + .7)]; out.push(...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]); }
+}
+
+/** Triangles, edge lines and surface points for every building. `tone` holds one shade per corner, so neighbours differ a little. */
 export function buildCity(buildings, pointStep = 14) {
-  const tri = [], line = [], pts = [], edges = new Map();
+  const tri = [], line = [], pts = [], tone = [], edges = new Map();
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (const b of buildings) {
-    flat(b.rings, 0, tri);
+    flat(b.rings, 0, tri); const shade = b.id * 7919 % 101 / 100; while (tone.length < tri.length / 3) tone.push(shade);
     for (const r of b.rings) for (let i = 0; i < r.length; i++) {
       let p = r[i], q = r[(i + 1) % r.length]; if (p[0] > q[0] || (p[0] === q[0] && p[1] > q[1])) [p, q] = [q, p];
-      const k = `${p[0]},${p[1]},${q[0]},${q[1]}`, e = edges.get(k); if (e) e.push([p, q]); else edges.set(k, [[p, q]]);
+      const k = `${p[0]},${p[1]},${q[0]},${q[1]}`, e = edges.get(k); if (e) e.push([p, q, shade]); else edges.set(k, [[p, q, shade]]);
     }
   }
   // Each roof edge drops a wall to the lower roof on its other side, or to the ground when nothing is there.
   for (const e of edges.values()) {
     e.sort((a, b) => b[0][2] + b[1][2] - a[0][2] - a[1][2]);
-    const [p, q] = e[0], low = e[1] || [[p[0], p[1], 0], [q[0], q[1], 0]], [px, pt, pz, qx, qt, qz] = [p[0], p[2], -p[1], q[0], q[2], -q[1]], pb = Math.min(pt, low[0][2]), qb = Math.min(qt, low[1][2]);
+    const [p, q, shade] = e[0], low = e[1] || [[p[0], p[1], 0], [q[0], q[1], 0]], [px, pt, pz, qx, qt, qz] = [p[0], p[2], -p[1], q[0], q[2], -q[1]], pb = Math.min(pt, low[0][2]), qb = Math.min(qt, low[1][2]);
     line.push(px, pt, pz, qx, qt, qz); if (!e[1]) line.push(px, 0, pz, px, pt, pz);
     if (pt - pb < .01 && qt - qb < .01) continue;
-    tri.push(px, pb, pz, qx, qb, qz, qx, qt, qz, px, pb, pz, qx, qt, qz, px, pt, pz);
+    tri.push(px, pb, pz, qx, qb, qz, qx, qt, qz, px, pb, pz, qx, qt, qz, px, pt, pz); for (let i = 0; i < 6; i++) tone.push(shade);
     const n = Math.hypot(px - qx, pz - qz) * ((pt - pb + qt - qb) / 2) / pointStep + rnd();
     for (let k = 1; k < n; k++) { const t = rnd(), s = rnd() ** .7; pts.push(px + (qx - px) * t, (pb + (qb - pb) * t) * (1 - s) + (pt + (qt - pt) * t) * s, pz + (qz - pz) * t); }
   }
-  return { tri, line, pts };
+  return { tri, tone, line, pts };
 }
 
 const inside = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = [r[i], r[j]]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
