@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Form from './Form.astro';
+import SpeedTest from './SpeedTest.astro';
 import { home } from '../content/home.js';
 import { work } from '../content/work.js';
 import { services } from '../content/services.js';
@@ -100,5 +101,6 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <div class="panel"><h2>{t.contact.h}</h2><p>{t.contact.p}</p><Form lang={lang} attach /></div>
   </section>
   <p class="legend">{t.legend}. © Maa- ja Ruumiamet 2026, OpenStreetMap, Overture Maps. <a href={pre + '/data/'}>{t.data}</a></p>
+  {process.env.VERCEL_ENV === 'preview' && <SpeedTest />}
 </Base>
 <script>import '../city/app.js';</script>

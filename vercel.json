@@ -6,7 +6,8 @@
   "trailingSlash": true,
   "git": {
     "deploymentEnabled": {
-      "claude/*": false
+      "claude/*": false,
+      "claude/project-thread-94e6ck": true
     }
   },
   "redirects": [
