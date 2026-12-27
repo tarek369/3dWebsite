@@ -95,7 +95,11 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <div class="inner"><h2>{t.services.h}</h2><p class="lead">{t.services.p}</p>
       <ServiceCards lang={lang} level="h3" />
       <p class="onward"><a class="btn quiet" href={pre + '/work/'}>{t.services.work}</a></p>
-      <div class="about" id="about"><h2>{t.about.h}</h2><div><p class="lead">{t.about.lead}</p>{t.about.p.map((p) => <p>{p}</p>)}</div></div>
+      <div class="about" id="about"><h2>{t.about.h}</h2><div><p class="lead">{t.about.lead}</p>{t.about.p.map((p) => <p>{p}</p>)}
+        <dl class="figures">{t.about.facts.map(([n, l]) => <div><dt>{l}</dt><dd>{n}</dd></div>)}</dl>
+        <h3>{t.about.part.h}</h3>
+        <p><strong>{t.about.part.name}.</strong> {t.about.part.p}</p>
+        <p class="more"><a href="https://finestcentre.eu/project-pilot/greentwins/">{t.about.part.project}</a> <a href="https://youtu.be/PVZBri1hYSY?t=33">{t.about.part.video}</a></p></div></div>
     </div>
   </section>
 
