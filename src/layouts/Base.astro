@@ -1,0 +1,57 @@
+---
+import '@fontsource-variable/schibsted-grotesk';
+import '../styles/site.css';
+import { home } from '../content/home.js';
+const { lang, title, desc, path, ld = [], bodyClass = '', noindex = false } = Astro.props;
+const t = home[lang], pre = lang === 'et' ? '/et' : '', site = 'https://www.3dxenon.com';
+const other = lang === 'et' ? path : '/et' + path;
+const graph = { '@context': 'https://schema.org', '@graph': [
+  { '@type': 'Organization', '@id': site + '/#organization', name: '3DXENON', url: site + '/', logo: site + '/logo.png', email: 'contact@3dxenon.com', telephone: '+37258055031', address: { '@type': 'PostalAddress', addressLocality: 'Tallinn', addressCountry: 'EE' }, sameAs: ['https://www.linkedin.com/company/3d-xenon/'] },
+  { '@type': 'WebSite', '@id': site + '/#website', url: site + '/', name: '3DXENON', inLanguage: ['en', 'et'], publisher: { '@id': site + '/#organization' } }, ...ld] };
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={desc} />
+  <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large'} />
+  <link rel="canonical" href={site + pre + path} />
+  <link rel="alternate" hreflang="en" href={site + path} />
+  <link rel="alternate" hreflang="et" href={site + '/et' + path} />
+  <link rel="alternate" hreflang="x-default" href={site + path} />
+  <meta name="theme-color" content="#f3e6d0" />
+  <meta property="og:type" content="website" /><meta property="og:site_name" content="3DXENON" />
+  <meta property="og:locale" content={lang === 'et' ? 'et_EE' : 'en_GB'} />
+  <meta property="og:url" content={site + pre + path} /><meta property="og:title" content={title} />
+  <meta property="og:description" content={desc} /><meta property="og:image" content={site + '/stills/og.jpg'} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <slot name="head" />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(graph)} />
+</head>
+<body class={bodyClass}>
+  <a class="skip" href="#main">{t.skip}</a>
+  <header class="top">
+    <a class="brand" href={pre + '/'} aria-label="3DXENON"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M4 24V13l5-4v15M11 24V5l6 4v15M19 24V12l5 3v9M2 24h24" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>3DXENON</a>
+    <nav aria-label={t.menu}>
+      <a class="wide" href={pre + '/#model'}>{t.nav.model}</a>
+      <a class="wide" href={pre + '/work/'}>{t.nav.work}</a>
+      <a class="wide" href={pre + '/#services'}>{t.nav.services}</a>
+      <a href={other} hreflang={lang === 'et' ? 'en' : 'et'} lang={lang === 'et' ? 'en' : 'et'} aria-label={t.otherShort + ', ' + t.other}>{t.otherShort}</a>
+      <a class="btn small" href={pre + '/#contact'}>{t.cta}</a>
+    </nav>
+  </header>
+  <main id="main"><slot /></main>
+  <footer class="foot">
+    <p><strong>3DXENON</strong><br />{t.contact.place}<br /><a href="mailto:contact@3dxenon.com">contact@3dxenon.com</a><br /><a href="tel:+37258055031">+372 5805 5031</a></p>
+    <ul>
+      <li><a href={pre + '/work/'}>{t.nav.work}</a></li><li><a href={pre + '/services/'}>{t.nav.services}</a></li>
+      <li><a href={pre + '/contact/'}>{t.nav.contact}</a></li><li><a href={pre + '/data/'}>{t.data}</a></li>
+      <li><a href="https://www.linkedin.com/company/3d-xenon/">LinkedIn</a></li>
+    </ul>
+    <p class="credits">© 2026 3DXENON. {t.legend}. © Maa- ja Ruumiamet 2026, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://overturemaps.org/">Overture Maps Foundation</a>. <a href={pre + '/data/'}>{t.data}</a></p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+---
+import C from '../../../components/Service.astro';
+import { services } from '../../../content/services.js';
+export const getStaticPaths = () => services.map((s) => ({ params: { slug: s.slug }, props: { s } }));
+---
+<C lang="et" s={Astro.props.s} />

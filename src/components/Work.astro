@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import { workPage as P } from '../content/work.js';
+const { lang, w } = Astro.props, c = w[lang], l = P[lang], t = home[lang], pre = lang === 'et' ? '/et' : '', path = `/work/${w.slug}/`, [cover, ...rest] = w.images;
+const site = 'https://www.3dxenon.com';
+---
+<Base lang={lang} title={`${c.title} | 3DXENON`} desc={c.short} path={path} ld={[{ '@type': 'CreativeWork', name: c.title, description: c.short, url: site + pre + path, image: `${site}/work/${cover.src}.webp`, creator: { '@id': site + '/#organization' } }]}>
+  <article class="page">
+    <p class="crumb"><a href={pre + '/work/'}>{l.h}</a>, {c.type}</p>
+    <h1>{c.title}</h1><p class="lead">{c.short}</p>
+    <img class="cover" src={`/work/${cover.src}.webp`} srcset={`/work/${cover.src}-s.webp ${Math.min(760, cover.w)}w, /work/${cover.src}.webp ${cover.w}w`} sizes="(max-width:1240px) 92vw, 1180px" alt={cover[lang]} width={cover.w} height={cover.h} />
+    {w.videos.length > 0 && <div class="videos">{w.videos.map((id, i) => <a class="video" href={'https://www.youtube.com/watch?v=' + id} data-video={id}><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg><span>{l.video}{w.videos.length > 1 && ` ${i + 1}`}</span></a>)}<p class="note">{l.youtube}</p></div>}
+    <section class="split"><h2>{l.problem}</h2><div><p>{c.problem}</p></div></section>
+    <section class="split"><h2>{l.role}</h2><div><p>{c.role}</p></div></section>
+    <section class="split"><h2>{l.built}</h2><div><ul>{c.built.map((b) => <li>{b}</li>)}</ul></div></section>
+    <section class="split"><h2>{l.tools}</h2><div><p>{w.tools.join(', ')}</p></div></section>
+    {rest.length > 0 && <div class="gallery">{rest.map((m) => <img src={`/work/${m.src}.webp`} srcset={`/work/${m.src}-s.webp ${Math.min(760, m.w)}w, /work/${m.src}.webp ${m.w}w`} sizes="(max-width:800px) 92vw, 580px" alt={m[lang]} width={m.w} height={m.h} loading="lazy" />)}</div>}
+    <p class="end"><a class="btn" href={pre + '/contact/'}>{t.cta}</a> <a href={pre + '/work/'}>{l.next}</a></p>
+  </article>
+</Base>
+<script>
+  // Nothing loads from YouTube until the visitor presses play. Without JavaScript the link opens YouTube.
+  document.querySelectorAll<HTMLAnchorElement>('[data-video]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); const f = document.createElement('iframe'); f.className = 'video'; f.title = a.textContent!.trim(); f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true;
+    f.src = `https://www.youtube-nocookie.com/embed/${a.dataset.video}?autoplay=1&rel=0`; a.replaceWith(f); f.focus();
+  }));
+</script>

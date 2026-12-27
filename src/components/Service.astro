@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import { servicePage as P, services } from '../content/services.js'; import { work } from '../content/work.js';
+const { lang, s } = Astro.props, c = s[lang], l = P[lang], t = home[lang], pre = lang === 'et' ? '/et' : '', path = `/services/${s.slug}/`, w = work.find((x) => x.slug === s.work), site = 'https://www.3dxenon.com' + pre;
+---
+<Base lang={lang} title={c.title} desc={c.desc} path={path} ld={[{ '@type': 'Service', name: c.h, description: c.desc, url: site + path, provider: { '@id': 'https://www.3dxenon.com/#organization' } }, { '@type': 'BreadcrumbList', itemListElement: [[t.nav.services, '/services/'], [c.h, path]].map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: site + p })) }]}>
+  <article class="page">
+    <p class="crumb"><a href={pre + '/services/'}>{t.nav.services}</a></p>
+    <h1>{c.h}</h1><p class="lead">{c.intro}</p>
+    <section class="split"><h2>{l.get}</h2><div>{c.items.map(([a, b]) => <div><h3>{a}</h3><p>{b}</p></div>)}</div></section>
+    <section class="split"><h2>{l.who}</h2><div><p>{c.who}</p></div></section>
+    <section class="split"><h2>{l.run}</h2><div>{l.steps.map(([a, b]) => <div><h3>{a}</h3><p>{b}</p></div>)}</div></section>
+    <section class="split"><h2>{l.faq}</h2><div>{c.faq.map(([a, b]) => <div><h3>{a}</h3><p>{b}</p></div>)}</div></section>
+    <section class="split"><h2>{l.related}</h2><div><p><a href={`${pre}/work/${w.slug}/`}>{w[lang].title}</a></p></div></section>
+    <p class="end"><a class="btn" href={pre + '/contact/'}>{t.cta}</a></p>
+  </article>
+</Base>

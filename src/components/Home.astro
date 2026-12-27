@@ -1,0 +1,98 @@
+---
+import Base from '../layouts/Base.astro';
+import Form from './Form.astro';
+import SpeedTest from './SpeedTest.astro';
+import { home } from '../content/home.js';
+import { services } from '../content/services.js';
+const { lang } = Astro.props, t = home[lang], pre = lang === 'et' ? '/et' : '';
+const dial = Array.from({ length: 24 }, (_, h) => { const a = (h - 12) * 15 * Math.PI / 180, l = h % 6 ? 6 : 12; return [120 + Math.sin(a) * 74, 120 - Math.cos(a) * 74, 120 + Math.sin(a) * (74 - l), 120 - Math.cos(a) * (74 - l)].map((v) => v.toFixed(1)); });
+const range = (id, label, min, max, step = 1) => ({ id, label, min, max, step });
+const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, slow: t.slow, open: t.open, stop: t.stop, pause: t.traffic.pause, play: t.traffic.play, reroute: t.traffic.reroute, attachNone: t.contact.attachNone, weather: t.time.w, same: t.decide.same, none: t.decide.none, less: t.decide.less(777), hm: t.decide.hm(0).replace(/\d+/g, '#'), height: t.time.height, view: t.decide.view, city: t.decide.city, block: t.decide.height };
+---
+<Base lang={lang} title={t.title} desc={t.desc} path="/" bodyClass="home" ld={[{ '@type': 'ProfessionalService', name: '3DXENON', url: 'https://www.3dxenon.com/', parentOrganization: { '@id': 'https://www.3dxenon.com/#organization' }, areaServed: 'EE', serviceType: services.map((s) => s.en.h) }]}>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href="/stills/arrival-s.webp" media="(max-width:800px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/stills/arrival.webp" media="(min-width:801px)" fetchpriority="high" />
+  </Fragment>
+  <canvas id="city" aria-hidden="true"></canvas>
+  <div id="tags" aria-hidden="true">
+    {t.places.map(([n, x, y, z]) => <p class="tag place" hidden data-tag="place" data-at={JSON.stringify([x, y, z])}>{n}</p>)}
+    <p class="tag yours" hidden data-tag="block"><strong data-out="size"></strong><span id="drag"><span class="mouse">{t.decide.drag}</span><span class="finger">{t.decide.tap}</span></span></p>
+    <p class="tag" hidden data-tag="window">{t.decide.window} <strong data-out="after"></strong></p>
+  </div>
+  <div id="wipe" aria-hidden="true"></div>
+  <div class="strings" id="strings" hidden data-s={JSON.stringify(strings)}></div>
+
+  <section class="scene hero" data-scene="arrival">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/arrival-s.webp" /><img src="/stills/arrival.webp" alt={t.stills.arrival} width="1600" height="900" fetchpriority="high" /></picture>
+    <div class="intro"><h1>{t.h1}</h1><p>{t.lead}</p><p class="acts"><a class="btn" href="#contact">{t.cta}</a><a class="btn quiet" href="#decide">{t.tryIt}</a></p></div>
+    <div class="strip live-only"><label for="hero-hour">{t.hour}</label><output data-out="when" for="hero-hour" aria-live="off"></output><input id="hero-hour" type="range" min="0" max="23.75" step="0.25" data-bind="hour" /></div>
+    <p class="mode note"><span id="mode-text" role="status"></span> <button type="button" id="mode" class="link" hidden></button><span class="flow" hidden><button type="button" class="link" data-traffic></button></span></p>
+  </section>
+
+  <section class="scene" id="model" data-scene="time">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/dec-s.webp" /><img src="/stills/dec.webp" alt={t.stills.time} width="1600" height="900" loading="lazy" /></picture>
+    <div class="stage">
+      <div class="card"><h2>{t.time.h}</h2><p>{t.time.p}</p>
+        <ul class="compare still-only">{t.compare.map(([k, a, b]) => <li><picture><img src={`/stills/${k}-s.webp`} alt="" width="800" height="1000" loading="lazy" /></picture><strong>{a}</strong> {b}</li>)}</ul>
+        <p class="note">{t.time.note}</p></div>
+      <div class="dock live-only">
+        <svg id="dial" viewBox="0 0 240 240">
+          <circle cx="120" cy="120" r="92" class="night-ring" /><path id="dayarc" class="day" />
+          {dial.map(([a, b, c, d]) => <line x1={a} y1={b} x2={c} y2={d} class="tick" />)}
+          <text x="120" y="134" class="big" data-out="clock"></text>
+          <g id="hand" role="slider" tabindex="0" aria-label={t.time.dial} aria-valuemin="0" aria-valuemax="23.75"><circle r="34" class="hit" /><circle r="14" class="knob" /></g>
+        </svg>
+        <dl class="facts"><div><dt>{t.time.daylight}</dt><dd data-out="len"></dd></div><div><dt>{t.time.height}</dt><dd data-out="alt"></dd></div><div><dt>{t.time.rise}</dt><dd data-out="rise"></dd></div><div><dt>{t.time.set}</dt><dd data-out="set"></dd></div></dl>
+        <div class="grow"><p class="field"><label for="day">{t.date} <output data-out="date" aria-live="off"></output></label><input id="day" type="range" min="0" max="364" data-bind="day" /></p>
+          <p class="chips" role="group" aria-label={t.time.presets}>{[['dec', 12, 21], ['mar', 3, 20], ['jun', 6, 21], ['today', 0, 0]].map(([k, m, d]) => <button type="button" data-date={`${m}-${d}`}>{t.time[k]}</button>)}</p></div>
+        <fieldset class="chips"><legend>{t.time.weather}</legend>{Object.entries(t.time.w).map(([k, v]) => <label><input type="radio" name="weather" value={k} checked={k === 'clear'} /><span>{v}</span></label>)}</fieldset>
+        <p class="flow note" hidden><button type="button" class="link" data-traffic></button></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" data-scene="below">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/below-s.webp" /><img src="/stills/below.webp" alt={t.stills.below} width="1600" height="900" loading="lazy" /></picture>
+    <div class="stage">
+      <div class="card"><h2>{t.below.h}</h2><p>{t.below.p}</p><p class="note">{t.below.note}</p></div>
+      <div class="dock live-only">
+        <fieldset class="chips grow"><legend>{t.below.layers}</legend>{Object.entries(t.below.l).map(([k, v]) => <label><input type="checkbox" data-layer={k} checked /><span class={'k-' + k}>{v}</span></label>)}</fieldset>
+        <div><p class="note">{t.below.hint}</p>
+          <details><summary>{t.below.sliders}</summary><div class="pop">{[range('lx', t.below.x, -400, 500, 5), range('ly', t.below.y, -500, 400, 5)].map((r) => <p class="field"><label for={r.id}>{r.label}</label><input id={r.id} type="range" min={r.min} max={r.max} step={r.step} data-lens={r.id[1]} /></p>)}</div></details></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="decide" data-scene="decide">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/decide-s.webp" /><img src="/stills/decide.webp" alt={t.stills.decide} width="1600" height="900" loading="lazy" /></picture>
+    <div class="stage">
+      <div class="card"><h2>{t.decide.h}</h2><p>{t.decide.p}</p><p data-out="streets" role="status"></p><p class="still-only">{t.decideStill}</p><p class="note">{t.decide.note}</p></div>
+      <div class="dock live-only">
+        <div class="result"><p>{t.decide.sun}, <span data-out="date"></span></p><dl><div><dt>{t.decide.without}</dt><dd data-out="before"></dd></div><div class="hot"><dt>{t.decide.with}</dt><dd data-out="after"></dd></div></dl><p class="sr" data-out="verdict" role="status"></p></div>
+        <div class="grow pair">
+          <p class="field"><label for="b-h">{t.decide.height} <output data-out="tall" for="b-h" aria-live="off"></output></label><input id="b-h" type="range" min="8" max="120" step="2" data-block="h" /></p>
+          <p class="field"><label for="wiper">{t.decide.wipe}</label><input id="wiper" type="range" min="0" max="100" value="0" aria-describedby="wh" /><span class="sr" id="wh">{t.decide.wipeHint}</span></p>
+          <p class="chips"><button type="button" id="view" aria-pressed="false">{t.decide.view}</button><button type="button" id="reset">{t.decide.reset}</button></p>
+          <details><summary>{t.decide.more}</summary><div class="pop"><p class="note">{t.decide.hint}</p>{[range('w', t.decide.width + ', m', 12, 90, 2), range('x', t.decide.east, -500, 700, 5), range('y', t.decide.north, -550, 450, 5), range('r', t.decide.turn, -90, 90, 5)].map((r) => <p class="field"><label for={'b-' + r.id}>{r.label}</label><input id={'b-' + r.id} type="range" min={r.min} max={r.max} step={r.step} data-block={r.id} /></p>)}</div></details>
+        </div>
+        <a class="btn" href="#contact" id="ask">{t.decide.ask}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="solid" id="services" data-scene="contact">
+    <div class="inner"><h2>{t.services.h}</h2><p class="lead">{t.services.p}</p>
+      <div class="offers">{services.slice(0, 2).map((s, i) => <a href={`${pre}/services/${s.slug}/`}><img src={`/stills/${i ? 'dusk' : 'decide'}.webp`} alt="" width="1600" height="900" loading="lazy" /><h3>{i ? t.services.second : t.services.first}</h3><p>{s[lang].short}</p></a>)}</div>
+      <h3 class="also">{t.services.more}</h3><ul class="more">{services.slice(2).map((s) => <li><a href={`${pre}/services/${s.slug}/`}>{s[lang].h}</a><span>{s[lang].short}</span></li>)}</ul>
+      <p class="onward"><a class="btn quiet" href={pre + '/work/'}>{t.services.work}</a></p>
+    </div>
+  </section>
+
+  <section class="scene right" id="contact" data-scene="contact">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/contact-s.webp" /><img src="/stills/contact.webp" alt={t.stills.contact} width="1600" height="900" loading="lazy" /></picture>
+    <div class="card wide-card"><h2>{t.contact.h}</h2><p>{t.contact.p}</p><Form lang={lang} attach /></div>
+  </section>
+  {process.env.VERCEL_ENV === 'preview' && <SpeedTest />}
+</Base>
+<script>import '../city/app.js';</script>
