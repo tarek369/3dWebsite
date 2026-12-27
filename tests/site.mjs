@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const base = process.env.BASE || 'http://localhost:4321', paths = ['/', '/et/', '/services/', '/et/services/urban-infrastructure-digital-twins/', '/work/', '/work/city-navigation-twin/', '/et/work/luxmod-villa/', '/contact/', '/et/data/'];
+const base = process.env.BASE || 'http://localhost:4321', paths = ['/', '/et/', '/services/', '/et/services/urban-infrastructure-digital-twins/', '/work/', '/work/city-navigation-twin/', '/et/work/luxmod-villa/', '/contact/'];
 let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', m); };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all([375, 768, 1024, 1440].map(async (width) => {
@@ -17,7 +17,7 @@ await Promise.all([375, 768, 1024, 1440].map(async (width) => {
 }));
 // Text must stay readable on the see-through layers. The checker cannot see the 3D picture, so a plain colour stands in for the hardest case behind the glass:
 // a sunlit wall by day, a lit street at night. On phones the three model scenes stand on the plain page colour, at any hour.
-for (const [width, height, hour, behind, scope] of [[1440, 900, 13, '#e4e6e4', '.home'], [1440, 900, 18, '#5a6470', '.home'], [375, 760, 18, '', '[data-scene=time],[data-scene=below],[data-scene=decide]']]) {
+for (const [width, height, hour, behind, scope] of [[1440, 900, 13, '#e4e6e4', '.home'], [1440, 900, 18, '#5a6470', '.home'], [375, 760, 18, '', '[data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]']]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }); await p.goto(base + `/?t=${hour}`); await p.click('#mode'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
   await p.evaluate(axe); const v = await p.evaluate(([behind, scope]) => { if (behind) document.documentElement.style.background = behind; return axe.run({ include: scope.split(',') }, { runOnly: ['color-contrast'] }).then((r) => r.violations.flatMap((x) => x.nodes.map((n) => `${n.target} ${n.any[0]?.data?.contrastRatio}`))); }, [behind, scope]);
   say(await p.evaluate(() => document.documentElement.classList.contains('night')) === (hour === 18) && !v.length, `${width} at ${hour}:00: text contrast on the layers ${v.length ? v.slice(0, 8).join('; ') : 'ok'}`); await p.close();
@@ -25,7 +25,7 @@ for (const [width, height, hour, behind, scope] of [[1440, 900, 13, '#e4e6e4', '
 // The text card and the control bar fit on the screen together and leave most of the city free.
 for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [1440, 900, '/'], [1440, 900, '/et/']]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }); await p.goto(base + path); await p.click('#mode'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
-  for (const scene of ['time', 'below', 'decide']) {
+  for (const scene of ['time', 'ride', 'below', 'decide']) {
     const r = await p.evaluate((n) => { const s = document.querySelector(`.scene[data-scene=${n}]`); scrollTo({ top: s.offsetTop + 100, behavior: 'instant' }); const [a, b] = ['.card', '.dock'].map((q) => s.querySelector(q).getBoundingClientRect()); return { ok: a.top >= 60 && a.bottom < b.top && b.bottom <= innerHeight, share: Math.round((a.width * a.height + b.width * b.height) / innerWidth / innerHeight * 100) }; }, scene);
     say(r.ok && r.share <= 38, `${width}x${height} ${path} ${scene}: card and bar fit and cover ${r.share}%`);
   } await p.close();
@@ -49,7 +49,7 @@ for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [144
 { // On a phone the model stays visible, and in the right scene, while its controls are used.
   const p = await b.newPage({ viewport: { width: 375, height: 760 } }); await p.goto(base + '/?3d=1'); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 });
   await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
-  for (const [sel, scene] of [['#hand', 'time'], ['#day', 'time'], ['[name=weather]', 'time'], ['[data-lens=y]', 'below'], ['#wiper', 'decide'], ['#b-h', 'decide'], ['#b-r', 'decide'], ['#reset', 'decide']]) {
+  for (const [sel, scene] of [['#hand', 'time'], ['#day', 'time'], ['[name=weather]', 'time'], ['#ride-hour', 'ride'], ['[data-lens=y]', 'below'], ['#wiper', 'decide'], ['#b-h', 'decide'], ['#b-r', 'decide'], ['#reset', 'decide']]) {
     await p.evaluate((s) => { const d = document.querySelector(s).closest('details'); if (d) d.open = true; }, sel); await p.focus(sel); await p.waitForTimeout(1500);
     const r = await p.evaluate((s) => { const q = document.querySelector(s).getBoundingClientRect(); return { at: document.body.dataset.at, top: Math.round(q.top), bottom: Math.round(q.bottom), z: getComputedStyle(document.querySelector('#city')).zIndex }; }, sel);
     say(r.at === scene && r.z === '3' && r.top >= 334 && r.bottom <= 760, `phone: ${sel} sits below the visible model (scene ${r.at}, ${r.top} to ${r.bottom})`);
@@ -71,10 +71,20 @@ for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [144
   const q = await b.newPage({ viewport: { width: 500, height: 600 }, reducedMotion: 'reduce' }); await q.goto(base + '/'); await q.click('#mode'); await q.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 }); await q.waitForTimeout(800);
   const t = await q.evaluate(() => window.__city.api.traffic.time); await q.waitForTimeout(1500); say(t === await q.evaluate(() => window.__city.api.traffic.time) && await q.isVisible('.mode [data-traffic]'), 'reduced motion: cars stand still until asked'); await q.close();
 }
+{ // The bike ride rolls on at eye level, stops with the pause button, and stands still with reduced motion.
+  const eye = (p) => p.evaluate(() => window.__city.api.cam.position.toArray()), far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const p = await b.newPage({ viewport: { width: 500, height: 600 }, reducedMotion }); await p.goto(base + '/?3d=1'); if (reducedMotion === 'reduce') await p.click('#mode'); await p.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 });
+    await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('[data-scene=ride]').offsetTop + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 300)); }); await p.waitForFunction(() => window.__city.api.cam.position.y < 2, null, { timeout: 30000 }); await p.waitForTimeout(2500);
+    const a = await eye(p); await p.waitForTimeout(2000); const m = far(a, await eye(p));
+    if (reducedMotion === 'reduce') say(m === 0, 'reduced motion: the ride stands still'); else { say(m > 1, `the ride moves (${m.toFixed(1)} m)`); await p.click('[data-scene=ride] [data-traffic]'); await p.waitForTimeout(6000); const c = await eye(p); await p.waitForTimeout(1500); say(far(c, await eye(p)) < .05, 'pausing stops the ride'); }
+    await p.close();
+  }
+}
 { // The credits are the last line of the page and never float. Nothing loads from YouTube before a visitor presses play.
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), outside = []; p.on('request', (r) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()); });
   await p.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ body: '<title>video</title>', contentType: 'text/html' }));
-  await p.goto(base + '/'); say(await p.evaluate(() => { const c = document.querySelector('.credits'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'static' && /Maa- ja Ruumiamet.*OpenStreetMap.*Overture/.test(c.textContent) && document.body.scrollHeight - r.bottom - scrollY < 40 && r.top > innerHeight; }), 'credits close the page and do not float');
+  await p.goto(base + '/'); say(await p.evaluate(() => { const c = document.querySelector('.credits'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'static' && /Maa- ja Ruumiamet.*OpenStreetMap.*ODbL.*Overture/.test(c.textContent) && ['geoportaal.maaruum.ee', 'openstreetmap.org/copyright', 'opendatacommons.org', '/city/tallinn.json'].every((u) => c.innerHTML.includes(u)) && !document.querySelector('a[href*="/data/"]') && document.body.scrollHeight - r.bottom - scrollY < 40 && r.top > innerHeight; }), 'credits close the page and do not float');
   await p.goto(base + '/work/'); await p.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; await i.decode(); } }); say(await p.evaluate(() => document.querySelectorAll('.cards img').length === 6), 'every project shows its image');
   for (const path of ['/', '/et/services/']) { await p.goto(base + path); const c = await p.evaluate(async () => { const a = [...document.querySelectorAll('.cards.services a')]; for (const i of document.querySelectorAll('.cards.services img')) { i.loading = 'eager'; await i.decode(); } const size = (q) => new Set(a.map((e) => { const r = (q ? e.querySelector(q) : e).getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; })).size; return [a.length, size('img'), new Set(a.map((e) => getComputedStyle(e.querySelector('h2,h3')).fontSize)).size, new Set(a.map((e) => e.querySelector('img').src)).size]; }); say(c.join() === '6,1,1,6', `${path} shows six services alike, each with its own picture (${c})`); }
   await p.goto(base + '/work/city-navigation-twin/'); const before = outside.length; await p.click('[data-video]'); await p.waitForSelector('iframe.video'); say(!before && outside.every((u) => u.startsWith('https://www.youtube-nocookie.com/embed/')) && outside.length > 0, 'videos load only after play is pressed'); await p.close();

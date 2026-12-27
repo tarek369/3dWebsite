@@ -74,11 +74,12 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 /* Phones: the model stays in view above the text while its controls are used. The text scrolls behind it. */
 @media(max-width:800px) and (min-height:560px){
  .live #city{transition:opacity .7s,clip-path .5s;clip-path:inset(0)}
- .live body:is([data-at=time],[data-at=below],[data-at=decide]) #city{z-index:3;clip-path:inset(0 0 calc(100% - 44svh) 0)}
- .live body:is([data-at=time],[data-at=below],[data-at=decide]) :is(#wipe,#tags){z-index:4;bottom:auto;height:44svh}
- .live .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]){padding-top:calc(44svh - 58px);padding-bottom:6vh}
- .live :is([data-scene=time],[data-scene=below],[data-scene=decide]) :is(a,button,input,[tabindex]){scroll-margin-top:calc(44svh + 40px);scroll-margin-bottom:24px}
+ .live body:is([data-at=time],[data-at=ride],[data-at=below],[data-at=decide]) #city{z-index:3;clip-path:inset(0 0 calc(100% - 44svh) 0)}
+ .live body:is([data-at=time],[data-at=ride],[data-at=below],[data-at=decide]) :is(#wipe,#tags){z-index:4;bottom:auto;height:44svh}
+ .live .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]){padding-top:calc(44svh - 58px);padding-bottom:6vh}
+ .live :is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]) :is(a,button,input,[tabindex]){scroll-margin-top:calc(44svh + 40px);scroll-margin-bottom:24px}
 }
+@media(max-width:800px) and (min-height:560px) and (prefers-reduced-motion:no-preference){.live .scene[data-scene=ride]{min-height:190vh}.live [data-scene=ride] .stage{position:sticky;top:calc(44svh + 8px)}}
 @media(max-width:800px) and (min-height:560px) and (prefers-reduced-motion:reduce){.live #city{transition:none}}
 [data-out=streets]:empty{display:none}
 /* Text card and control bar: see-through, blurred, and as small as their content allows. */
@@ -98,7 +99,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 }
 /* On a tall enough window the card stays at the top and the bar at the bottom while the scene is on screen. */
 @media(min-width:801px) and (min-height:640px){
- .live .scene:has(.stage){min-height:165vh;align-items:stretch;padding-block:0}
+ .live .scene:has(.stage){min-height:165vh;align-items:stretch;padding-block:0}.live .scene[data-scene=ride]{min-height:260vh}
  .live .stage{position:sticky;top:64px;height:calc(100vh - 64px);justify-content:space-between;padding:22px 0 42px}
 }
 
@@ -106,6 +107,6 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 @media(max-width:800px){.pair{grid-template-columns:1fr;flex-basis:100%}#dial{width:150px}.stage{gap:12px}.card{width:100%}}
 /* On phones these three scenes show the model above and plain page below, so they keep the page colours at any hour. */
 @media(max-width:800px) and (min-height:560px){
- .live .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]) :is(.card,.dock){background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0;padding-block:8px}
- .night.live .home .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]){--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
+ .live .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]) :is(.card,.dock){background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0;padding-block:8px}
+ .night.live .home .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]){--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
 }
