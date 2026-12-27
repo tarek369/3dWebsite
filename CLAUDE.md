@@ -25,7 +25,7 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 - Add any new dataset, font or library to the licence table in `src/components/Data.astro`.
 - The page must stay complete without WebGL and with reduced motion. Never intercept scrolling.
 - Orange is for the call to action and for whatever the visitor has added to the city. Do not use it elsewhere.
-- Three colours carry the look: petrol for the theme, a cooler blue for the ground of the model, sand for the top bar. The pale buildings stand out against them; other pages use a pale tint of the petrol. Overlays on the model use the variables in `site.css` and turn darker only after sunset. Keep overlays small and see-through: one text card and one control bar per scene.
+- Petrol is the theme, with a slightly darker petrol for the top bar and a cooler blue for the ground of the model. The pale buildings stand out against them; other pages use a pale tint of the petrol. Overlays on the model use the variables in `site.css` and turn darker only after sunset. Keep overlays small and see-through: one text card and one control bar per scene.
 - The projects in `src/content/work.js` are not in Tallinn. Keep them on the Work page and never place them on the model.
 
 ## How the model works

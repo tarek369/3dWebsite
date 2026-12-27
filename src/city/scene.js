@@ -29,7 +29,7 @@ float blockShadow(vec3 n){
   return (t1>max(t0,.3)) ? 1. : 0.;
 }`;
 const CUT = {
-  solid: 'if(sweep()>0.||inLens())discard;', trees: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', tram: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
+  solid: 'if(sweep()>0.||inLens())discard;', trees: 'if(sweep()>0.||inLens())discard;', cars: 'if(sweep()>0.||inLens())discard;', tram: 'if(sweep()>0.||inLens())discard;', ground: 'if(inLens())discard;', lawn: 'if(inLens())discard;', lines: 'float sw=sweep(); if(sw>420.||(sw<-60.&&!inLens()))discard;',
   points: 'if(sweep()<60.)discard;', water: 'if(inLens())discard;', block: 'if(gl_FragCoord.x<uWipe*uWidth)discard;', below: 'if(!inLens())discard;', none: '',
 };
 /** Buildings: a shade of their own, muted tiles on pitched roofs, and rows of windows by day and night. */
@@ -42,6 +42,8 @@ const FACADE = `
     pane=step(.28,c.x)*step(c.x,.72)*step(.3,c.y)*step(c.y,.78); float soft=smoothstep(350.,1100.,far);
     litPane=mix(pane*step(.68,r),.05,soft)*uNight*.85; pane=mix(pane,.21,smoothstep(280.,800.,far)); }
   diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.5,.6),pane*(1.-uNight*.5));`;
+/** Grass: broad, soft patches of lighter and darker green. */
+const LAWN = 'diffuseColor.rgb*=1.+.09*sin(vP.x*.071+2.*sin(vP.z*.043))*sin(vP.z*.083+1.7*sin(vP.x*.037))+vec3(.05,.03,-.03)*sin(vP.x*.19+vP.z*.15);';
 /** Water: ripples, the sky mirrored at a low angle, and the sun's path. */
 const WATER = `
   float d=distance(vP,cameraPosition), calmer=1.-smoothstep(200.,1000.,d); vec2 w=vP.xz;
@@ -62,7 +64,7 @@ vP=(modelMatrix*vec4(position,1.)).xyz;
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD + (cut === 'solid' ? 'varying float vTone;' : '')).replace('void main() {', 'void main() {' + CUT[cut]);
     if (lit) f = f
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 wn=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(wn,cameraPosition-vP)<0.)wn=-wn; ${cut === 'solid' ? FACADE : ''}
+        vec3 wn=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(wn,cameraPosition-vP)<0.)wn=-wn; ${cut === 'solid' ? FACADE : cut === 'lawn' ? LAWN : ''}
         float up=smoothstep(.45,.8,wn.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*uSnow*.92);`)
       .replace('#include <aomap_fragment>', `
         vec2 q=(vP.xz+wn.xz*4.)/2048.+.5; float ao=texture2D(uAO,vec2(q.x,1.-q.y)).r; ao=mix(1.,ao,step(abs(q.x-.5),.49)*step(abs(q.y-.5),.49));
@@ -96,16 +98,27 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
   const cam = new T.PerspectiveCamera(30, 1, 2, 9000);
   const lambert = (color, extra) => new T.MeshLambertMaterial({ color, ...extra });
   const mesh = (tri, m, cast = false) => { const o = new T.Mesh(geometry(tri), m); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; };
-  /** Mapped trees: a trunk and a rounded crown each, with a size of its own. */
+  /** Mapped trees: broad crowns built from a few rounded clumps, and some firs. Kind, size and shade are made up. */
   const plant = (list) => {
-    const crown = new T.IcosahedronGeometry(1, 0), p = crown.attributes.position, trunk = new T.CylinderGeometry(.22, .3, 3.4, 5, 1, true).toNonIndexed(), dummy = new T.Object3D();
-    for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = 1 + .16 * Math.sin(x * 9 + y * 5) * Math.cos(z * 8 - y * 4); p.setXYZ(i, x * k, y * k, z * k); } crown.computeVertexNormals();
-    const make = (geo, colour, up) => {
-      const o = new T.InstancedMesh(geo, patch(lambert(0xffffff), 'trees', true), list.length), c = new T.Color(); o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-      list.forEach(([x, y], i) => { const r = i * 7919 % 97 / 97, s = 2.6 + r * 1.9; dummy.position.set(x, up ? 2.6 + s * 1.05 : 1.7, -y); dummy.rotation.y = r * 6; if (up) dummy.scale.set(s, s * 1.18, s); dummy.updateMatrix(); o.setMatrixAt(i, dummy.matrix); o.setColorAt(i, c.setScalar(.82 + r * .3)); });
-      o.material.color.set(colour); scene.add(o); return o;
+    const kind = (i) => i * 7919 % 97 / 97, shade = (i) => i * 104729 % 89 / 89, fir = (i) => i * 6151 % 100 < 22, crowns = new T.Group(), dummy = new T.Object3D();
+    // Light from the middle of the crown outwards makes the clumps read as one soft mass; the underside is darker.
+    const leaves = (parts, y0, y1) => {
+      const pos = [], nor = [], col = [], v = new T.Vector3(), mid = (y0 + y1) / 2;
+      for (const g of parts) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); pos.push(v.x, v.y, v.z); const k = .68 + .46 * smooth(y0, y1, v.y); col.push(k * .96, k, k * .92); v.y -= mid - .25; v.normalize(); nor.push(v.x, v.y, v.z); } }
+      const g = new T.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(n, new T.Float32BufferAttribute(a, 3)); return g;
     };
-    make(trunk, 0x5c5650, false); return make(crown, 0x7f8f78, true);
+    const clump = (x, y, z, r) => { const g = new T.IcosahedronGeometry(r, 0); return g.rotateX(x * 3 + 1).rotateY(z * 4 + y).scale(1, .9, 1).translate(x, y, z); };
+    const broad = leaves(small ? [clump(-.3, -.12, .16, .82), clump(.36, .2, -.18, .78)] : [clump(-.42, -.16, .2, .74), clump(.44, -.06, .16, .7), clump(-.02, .02, -.46, .7), clump(.02, .5, .04, .72)], -.9, 1.15);
+    const cone = (y, r, h) => new T.ConeGeometry(r, h, 7, 1, true).toNonIndexed().rotateY(y * 2).translate(0, y, 0), needles = leaves([cone(-.35, .82, 1.3), cone(.3, .64, 1.2), cone(.95, .42, 1.1)], -1, 1.5);
+    const trunk = new T.CylinderGeometry(.2, .32, 3.6, 5, 1, true).toNonIndexed();
+    const make = (geo, ids, colour, place) => {
+      const o = new T.InstancedMesh(geo, patch(lambert(0xffffff, { vertexColors: !!geo.attributes.color }), 'trees', true), ids.length); o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+      ids.forEach((id, n) => { const [x, y] = list[id], s = 2.7 + kind(id) * 2; dummy.position.set(x, 0, -y); dummy.scale.set(1, 1, 1); dummy.rotation.y = kind(id) * 6; place(s); dummy.updateMatrix(); o.setMatrixAt(n, dummy.matrix); o.setColorAt(n, colour(id)); }); return o;
+    };
+    const all = list.map((_, i) => i), c = new T.Color(), pick = (set) => (i) => { const t = shade(i) * (set.length - 1), k = Math.floor(t); return c.copy(set[k]).lerp(set[Math.min(set.length - 1, k + 1)], t - k); }, set = (...a) => a.map((h) => new T.Color(h));
+    crowns.add(make(broad, all.filter((i) => !fir(i)), pick(set('#55915a', '#6fa65a', '#90b565', '#5f9c66')), (s) => { dummy.position.y = 2.7 + s * .95; dummy.scale.set(s * 1.05, s * 1.12, s * 1.05); }));
+    crowns.add(make(needles, all.filter(fir), pick(set('#35735a', '#437f5f', '#4d8864')), (s) => { dummy.position.y = 1.6 + s * 1.3; dummy.scale.set(s, s * 1.45, s); }));
+    scene.add(crowns, make(trunk, all, () => c.set('#7a6350'), () => { dummy.position.y = 1.8; })); return crowns;
   };
   /** Mapped street lamps: a pool of light on the ground after dark. */
   const light = (list) => {
@@ -127,8 +140,8 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       #include <colorspace_fragment>
     }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
   await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x679cb4), 'ground', true));
-  const layer = (color, list, y, fn, offset) => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), 'ground', true)); };
-  const lawn = layer(0x6f8f78, city.green, .1, (p, y, t) => flat(p, y, t), -1);
+  const layer = (color, list, y, fn, offset, cut = 'ground') => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), cut, true)); };
+  const lawn = layer(0x86c158, city.green, .1, (p, y, t) => flat(p, y, t), -1, 'lawn');
   layer(0x98bfcf, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
   layer(0x3f6b80, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
   layer(0xf2f5f8, city.crossing, .24, zebra, -2.6);
@@ -180,9 +193,15 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       const a = [[x0, y0, -w], [x1, y0, -w], [x1, y0, w], [x0, y0, w]], b = [[x2, y1, -w2], [x3, y1, -w2], [x3, y1, w2], [x2, y1, w2]];
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(a[i], b[i], b[j], a[j]); } quad(b[3], b[2], b[1], b[0]);
     };
-    hull(-2.8, 2.8, .3, 1.15, 1.15); hull(-2.2, 1.3, 1.15, 1.9, 1.05, -1.6, .6, .85);
-    cars = new T.InstancedMesh(geometry(t), patch(lambert(0xffffff, { side: T.DoubleSide }), 'cars', true), N); cars.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    const paint = ['#e8edf2', '#cfd8e0', '#8e9cab', '#46566a', '#1d2a3a', '#7f94ad', '#5a3a3f'].map((c) => new T.Color(c)); for (let i = 0; i < N; i++) cars.setColorAt(i, paint[i * 7919 % 97 % paint.length]);
+    // Car: painted body with sloping ends, dark glass under a painted roof, wheels, and a dark patch below that grounds it.
+    const parts = [], part = (k, build) => { const n = t.length; build(); for (let i = n; i < t.length; i += 3) parts.push(...k); };
+    part([.1, .13, .16], () => { quad([-2.85, .04, 1.22], [2.85, .04, 1.22], [2.85, .04, -1.22], [-2.85, .04, -1.22]); for (const x of [-1.75, 1.75]) hull(x - .46, x + .46, .06, .78, 1.24, x - .3, x + .3); });
+    part([1, 1, 1], () => { hull(-2.75, 2.8, .36, .78, 1.12, -2.85, 2.9, 1.2); hull(-2.85, 2.9, .78, 1.2, 1.2, -2.7, 2.45, 1.04); });
+    part([.13, .19, .25], () => hull(-2.35, 1.35, 1.2, 1.78, 1.02, -1.7, .45, .84));
+    part([1.06, 1.06, 1.06], () => hull(-1.75, .5, 1.78, 1.88, .86, -1.6, .35, .76));
+    const body = geometry(t); body.setAttribute('color', new T.Float32BufferAttribute(parts, 3));
+    cars = new T.InstancedMesh(body, patch(new T.MeshPhongMaterial({ side: T.DoubleSide, vertexColors: true, specular: 0x6f7a84, shininess: 70 }), 'cars', true), N); cars.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    const paint = ['#f4f6f8', '#d3dae0', '#2f6db3', '#f4f6f8', '#3b4652', '#c23b3b', '#93a0ac', '#1f8078', '#e6c552'].map((c) => new T.Color(c)); for (let i = 0; i < N; i++) cars.setColorAt(i, paint[i * 7919 % 97 % paint.length]);
     const g = new T.PlaneGeometry(50, 8).rotateX(-Math.PI / 2), speed = new T.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage); g.setAttribute('speed', speed);
     glow = new T.InstancedMesh(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
       vertexShader: 'attribute float speed; varying vec3 vP; varying vec2 q; varying float v; void main(){ q=position.xz; v=speed; vec3 p=position; p.y=.6; vP=(modelMatrix*instanceMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
@@ -244,7 +263,7 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
     const dull = weather !== 'clear', air = smooth(-7, 7, alt), haze = col('#12304c').lerp(col(dull ? '#8fb2b9' : '#8fc9d2').lerp(col('#86b9c3'), dull ? 0 : warm), air);
     U.uSky.value.copy(col('#050d18').lerp(col(dull ? '#5b8791' : '#2f8a9e').lerp(col('#2d7f93'), warm), air)); U.uHaze.value.copy(haze); scene.fog.color.copy(haze); U.uGlow.value.copy(col('#fff0d4').lerp(col('#ff9c63'), warm));
     // Leaves come out in spring and fall in October; the grass fades with them.
-    const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.material.color.copy(col('#4a5f60').lerp(col('#66885f'), leaf)); lawn.material.color.copy(col('#75857a').lerp(col('#6f9a70'), leaf));
+    const leaf = smooth(105, 140, day365) * (1 - smooth(278, 310, day365)); crowns.children[0].material.color.copy(col('#dcd3b4').lerp(col('#ffffff'), leaf)); lawn.material.color.copy(col('#92b077').lerp(col('#86b968'), leaf));
     [scene.fog.near, scene.fog.far] = weather === 'fog' ? [250, 1150] : weather === 'snow' ? [450, 1900] : [1100, 3600];
     U.uSun.value.set(...v); U.uDirect.value = up * (1 - veil); U.uNight.value = 1 - smooth(-3, 4, alt); U.uSnow.value = weather === 'snow' ? 1 : 0;
     flakes.visible = api.snowing = weather === 'snow'; renderer.shadowMap.needsUpdate = true; api.dirty = true;

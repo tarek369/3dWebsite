@@ -1,8 +1,8 @@
 :root{--paper:#d8e9ea;--veil:216 233 234;--glass:rgb(255 255 255/.7);--edge:rgb(255 255 255/.6);--field:#fff;--line:rgb(9 48 60/.22);--rule:#4f7580;--ink:#082f3b;--mute:#2c4d57;--signal:#ff7a40;--focus:#0a4a9c;--pad:clamp(20px,4vw,64px);color-scheme:light}
 /* The theme colour is petrol: the pale buildings stand out against it, and so does the orange. */
 .home,.foot,.cards a{--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
-/* The top bar has a colour of its own: warm sand, at any hour. */
-.top{--paper:#f3e6d0;--veil:243 230 208;--ink:#082f3b;--focus:#0a4a9c;color:var(--ink)}
+/* The top bar is a slightly darker petrol, at any hour. */
+.top{--paper:#0d4857;--veil:13 72 87;--ink:#fff;--focus:#ffe0b0;color:var(--ink)}
 /* After dark, whatever lies on the city turns dark with it. */
 .night.live .home :is(.scene,[id=tags]){--paper:#071320;--veil:7 19 32;--glass:rgb(7 19 32/.66);--edge:rgb(160 195 225/.2);--field:rgb(255 255 255/.94);--line:rgb(200 220 240/.22);--rule:#8299b0;--ink:#eef4fa;--mute:#c3d1de;--hot:#ff9462;--day:#ffe0b0;--ring:#2d4c6b;--focus:#ffe0b0;color:var(--ink)}
 *{box-sizing:border-box;margin:0;padding:0}
