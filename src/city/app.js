@@ -169,6 +169,16 @@ function tags() {
   }
 }
 
+/** The section a link points to, while the page is still scrolling there. */
+let aim = null; const setAim = () => { aim = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; };
+setAim(); addEventListener('hashchange', setAim); for (const e of ['scrollend', 'wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(e, () => { aim = null; }, { passive: true });
+/** Switches the 3D page on or off. That changes the length of the page above, so the section being read, or linked to, keeps its place. */
+function setLive(on) {
+  const here = [...document.querySelectorAll('main section, #about')].filter((e) => e.getBoundingClientRect().top < innerHeight * .4).pop(), top = here?.getBoundingClientRect().top;
+  live = on; root.classList.toggle('live', on);
+  // Again in the next frame, because the browser may still add the last step of the smooth scroll that this interrupts.
+  if (aim) { const to = aim, jump = () => to.scrollIntoView({ behavior: 'instant' }); jump(); requestAnimationFrame(jump); } else if (here && scrollY > 0) scrollBy({ top: here.getBoundingClientRect().top - top, behavior: 'instant' });
+}
 /** True when WebGL runs on the processor alone (no GPU): far too slow to animate, so the stills are the better page. */
 function software(gl) { const i = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
 async function start(asked) {
@@ -181,14 +191,14 @@ async function start(asked) {
       if (matchMedia('(hover: none)').matches && !small.matches) dpr = Math.min(devicePixelRatio, 1.5); else dpr = Math.min(devicePixelRatio, small.matches ? 1.5 : 2);
       ride = geo.rider(city.city.ride); city.resize(dpr); await city.compile();
     }
-    live = true; root.classList.add('live'); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
+    setLive(true); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
     if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; const from = dayInfo(st.date).rise + .3; if (!q.has('t') && !st.touched && st.hour > from + .5) { intro = { from, to: st.hour }; st.hour = from; } }
     if (!city.traffic) addTraffic(); else pace();
     cur = null; target(); onScene(); light(); if (location.hash === '#decide' && q.has('b')) touch();
   } catch (e) { console.info('3D model not started:', e.message); stop(S.failed); }
   btn.disabled = false;
 }
-function stop(msg) { live = false; if (intro) { st.hour = intro.to; intro = null; readouts(); } $$('.tag').forEach((e) => { e.hidden = true; }); cancelAnimationFrame(raf); raf = 0; root.classList.remove('live'); $('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $('#wipe').hidden = true; pace(); }
+function stop(msg) { if (intro) { st.hour = intro.to; intro = null; readouts(); } $$('.tag').forEach((e) => { e.hidden = true; }); cancelAnimationFrame(raf); raf = 0; setLive(false);$('#mode-text').textContent = msg; const b = $('#mode'); b.textContent = S.open; b.hidden = false; $('#wipe').hidden = true; pace(); }
 
 $$('[data-traffic]').forEach((b) => b.addEventListener('click', () => setTraffic(!st.traffic)));
 $('#ask').addEventListener('click', () => { if (live) { touch(); $('#attach').checked = true; } });
