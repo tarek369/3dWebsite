@@ -50,6 +50,7 @@ fieldset{border:0}legend{font-size:.875rem;color:var(--mute);margin-bottom:6px}
 #tags{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}.tag{position:absolute;left:0;top:0;white-space:nowrap;background:rgb(var(--veil)/.86);color:var(--ink);padding:4px 10px;border-radius:3px;font-size:.875rem;line-height:1.4}.tag[hidden],.tag [hidden]{display:none}.tag:after{content:"";position:absolute;left:var(--x,50%);top:100%;height:12px;border-left:2px solid var(--ink)}
 .tag.place{font-size:.8125rem;padding:2px 8px;background:rgb(var(--veil)/.78)}.tag.yours{background:var(--signal);color:#1a0a02;display:flex;gap:8px}.tag.yours[hidden]{display:none}.tag.yours:after{border-color:var(--signal)}
 .onward{margin-top:36px}
+.about{display:grid;grid-template-columns:1fr 1.7fr;gap:20px 48px;margin-top:clamp(64px,8vw,104px);padding-top:clamp(40px,5vw,64px);border-top:1px solid var(--line);scroll-margin-top:64px}.about>div{display:grid;gap:18px;max-width:42rem}.about .figures{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:16px 32px;margin:18px 0 14px}.figures div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px}.figures dd{margin:0;font-size:clamp(2rem,3.4vw,2.75rem);font-weight:600;line-height:1.1}.figures dt{color:var(--mute);font-size:.9375rem;line-height:1.35}.about h3{font-size:1.25rem}.talks{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}.talks li{display:grid;gap:6px;align-content:start}.talks img{width:100%;height:auto;border-radius:8px;margin-bottom:6px}.talks h4{margin:0;font-size:1.0625rem;line-height:1.35}.about .lead{margin:0 0 6px;font-size:clamp(1.25rem,2vw,1.625rem);line-height:1.35}
 .finger{display:none}@media(hover:none){.finger{display:inline}.mouse{display:none}}
 .live [data-at=decide] #city{cursor:grab}.live [data-at=decide] #city:active{cursor:grabbing}.live [data-at=below] #city{cursor:crosshair}
 #wipe{position:fixed;top:0;bottom:0;width:2px;background:#fff;z-index:0;pointer-events:none}#wipe[hidden]{display:none}
@@ -69,7 +70,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 @media(max-width:800px){
  .wide{display:none}.hero{--shade:linear-gradient(rgb(var(--veil)/.9),rgb(var(--veil)/.7) 46%,transparent 62%)}.hero{padding-top:104px;padding-bottom:170px}.intro p{margin-top:14px;font-size:1.0625rem}
  .live .scene:not(.hero){padding-top:58vh;padding-bottom:12vh;align-items:flex-start}.scene:not(.hero){padding:52vh var(--pad) 48px;min-height:0;align-items:flex-start}.still{bottom:auto;height:62vh}.hero .still{height:100%}
-.split{grid-template-columns:1fr}.strip{bottom:92px}
+.split,.about{grid-template-columns:1fr}.strip{bottom:92px}
 }
 /* Phones: the model stays in view above the text while its controls are used. The text scrolls behind it. */
 @media(max-width:800px) and (min-height:560px){

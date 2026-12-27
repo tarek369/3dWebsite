@@ -96,6 +96,13 @@ for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [144
   say(typeof sent.elapsed === 'number' && sent.company_url === '', 'request carries the spam-check fields');
   reply = { status: 200, body: '{"ok":true}' }; await p.click('#enquiry button[type=submit]'); await p.waitForSelector('.status.good'); say(true, 'confirmed delivery shows success'); await p.close();
 }
+{ // The About us link in the footer lands on that section, also after the 3D model has made the page longer.
+  for (const [from, to] of [['/work/', '/?3d=1#about'], ['/et/services/', '/et/?3d=1#about']]) {
+    const p = await b.newPage({ viewport: { width: 1000, height: 700 } }); await p.goto(base + from); say(await p.getAttribute('footer a[href$="#about"]', 'href') === to.replace('?3d=1', ''), `${from}: footer links to About us`);
+    await p.goto(base + to); await p.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 60000 }); await p.waitForTimeout(1500);
+    const top = await p.evaluate(() => document.querySelector('#about').getBoundingClientRect().top); say(Math.abs(top - 128) < 3, `${to}: About us is in view (${Math.round(top)} px)`); await p.close();
+  }
+}
 { // Without WebGL the page stays complete.
   const p = await b.newPage(); await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
   await p.goto(base + '/'); await p.waitForFunction(() => document.querySelector('#mode-text').textContent.length > 0); say(await p.isVisible('.hero .still img') && await p.isVisible('.compare') && !(await p.isVisible('#dial')), 'no WebGL: stills and text shown, model controls hidden'); await p.close();
