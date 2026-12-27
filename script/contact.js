@@ -69,8 +69,8 @@ function initContactForm() {
     } catch (error) {
       // Keep what the visitor typed, and offer the email address as a way out
       const email = document.createElement('a');
-      email.href = 'mailto:info@3dxenon.com';
-      email.textContent = 'info@3dxenon.com';
+      email.href = 'mailto:contact@3dxenon.com';
+      email.textContent = 'contact@3dxenon.com';
       errorMessage.replaceChildren(
         contactText('contact.error', 'There was an error sending your message. Please try again or contact us directly via email.'),
         ' ',

@@ -6,7 +6,7 @@
                       address, because Zoho refuses a From that is not the login or its alias
    - ZOHO_SMTP_PASS : app-specific password for that mailbox
    - ZOHO_SMTP_HOST : outgoing server shown in Zoho Mail settings, e.g. smtppro.zoho.eu
-   - CONTACT_TO     : optional inbox for enquiries, info@3dxenon.com by default. It must exist: Zoho can
+   - CONTACT_TO     : optional inbox for enquiries, contact@3dxenon.com by default. It must exist: Zoho can
                       accept a message for a missing address and bounce it later */
 const nodemailer = require('nodemailer');
 
@@ -72,7 +72,7 @@ module.exports = async function handler(req, res) {
     });
     await transport.sendMail({
       from: { name: '3DXENON website', address: user },
-      to: process.env.CONTACT_TO || 'info@3dxenon.com',
+      to: process.env.CONTACT_TO || 'contact@3dxenon.com',
       replyTo: { name: fields.name, address: fields.email },
       subject: `Website enquiry from ${fields.name}`,
       text: `Name: ${fields.name}\nEmail: ${fields.email}\nPhone: ${fields.phone || '-'}\n\n${fields.message}\n`
