@@ -21,7 +21,7 @@ A static site built with Astro, plus one Vercel Function for the enquiry form. T
 
 - Never add clients, numbers, awards, testimonials or results that 3DXENON has not confirmed.
 - Label simulated content as illustrative. Never present it as live data or an engineering analysis.
-- Project images and videos are the ones the previous site showed for each project. Do not add others, or client logos, without 3DXENON's approval.
+- Project images and videos are the ones the previous site showed for each project. The six services are equal: same card, own title and picture (`ServiceCards.astro`). Do not add others, or client logos, without 3DXENON's approval.
 - Add any new dataset, font or library to the licence table in `src/components/Data.astro`.
 - The page must stay complete without WebGL and with reduced motion. Never intercept scrolling.
 - Orange is for the call to action and for whatever the visitor has added to the city. Do not use it elsewhere.

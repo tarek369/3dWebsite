@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Form from './Form.astro';
+import ServiceCards from './ServiceCards.astro';
 import SpeedTest from './SpeedTest.astro';
 import { home } from '../content/home.js';
 import { services } from '../content/services.js';
@@ -83,8 +84,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
 
   <section class="solid" id="services" data-scene="contact">
     <div class="inner"><h2>{t.services.h}</h2><p class="lead">{t.services.p}</p>
-      <div class="offers">{services.slice(0, 2).map((s, i) => <a href={`${pre}/services/${s.slug}/`}><img src={`/stills/${i ? 'dusk' : 'decide'}.webp`} alt="" width="1600" height="900" loading="lazy" /><h3>{i ? t.services.second : t.services.first}</h3><p>{s[lang].short}</p></a>)}</div>
-      <h3 class="also">{t.services.more}</h3><ul class="more">{services.slice(2).map((s) => <li><a href={`${pre}/services/${s.slug}/`}>{s[lang].h}</a><span>{s[lang].short}</span></li>)}</ul>
+      <ServiceCards lang={lang} level="h3" />
       <p class="onward"><a class="btn quiet" href={pre + '/work/'}>{t.services.work}</a></p>
     </div>
   </section>
