@@ -142,7 +142,7 @@ function sunrise(v) {
 }
 /** Labels that belong to a place in the model. They are placed beside it and hidden when they would cover text. */
 function tags() {
-  const text = [...$$('.intro > *, .strip, .card, .dock, .mode, .legend')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width), floor = document.querySelector('.top').offsetHeight, band = getComputedStyle(canvas).zIndex === '3' ? innerHeight * .44 : innerHeight, used = [];
+  const text = [...$$('.intro > *, .strip, .card, .dock, .mode')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width), floor = document.querySelector('.top').offsetHeight, band = getComputedStyle(canvas).zIndex === '3' ? innerHeight * .44 : innerHeight, used = [];
   for (const e of $$('.tag')) {
     const k = e.dataset.tag, b = st.block, on = k === 'place' ? ['arrival', 'time'].includes(scene) && reveal < 0 : scene === 'decide' && !st.view;
     const p = on ? city.project(k === 'place' ? JSON.parse(e.dataset.at) : k === 'block' ? [b.x, b.y, b.h] : WINDOW.p) : { on: false }; e.hidden = !p.on; if (!p.on) continue;

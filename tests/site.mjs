@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const base = process.env.BASE || 'http://localhost:4321', paths = ['/', '/et/', '/services/', '/et/services/urban-infrastructure-digital-twins/', '/work/', '/work/city-navigation-twin/', '/contact/', '/et/data/'];
+const base = process.env.BASE || 'http://localhost:4321', paths = ['/', '/et/', '/services/', '/et/services/urban-infrastructure-digital-twins/', '/work/', '/work/city-navigation-twin/', '/et/work/luxmod-villa/', '/contact/', '/et/data/'];
 let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', m); };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all([375, 768, 1024, 1440].map(async (width) => {
@@ -70,6 +70,13 @@ for (const [width, height, path] of [[1024, 768, '/'], [1280, 720, '/et/'], [144
   await r.waitForFunction(() => document.querySelector('[data-out=streets]').textContent, null, { timeout: 15000 }); say(await r.evaluate(() => window.__city.api.traffic.net.edges.some((e) => e.closed)), 'a building on a street closes it and says so'); await r.close();
   const q = await b.newPage({ viewport: { width: 500, height: 600 }, reducedMotion: 'reduce' }); await q.goto(base + '/'); await q.click('#mode'); await q.waitForFunction(() => window.__city.api?.traffic, null, { timeout: 60000 }); await q.waitForTimeout(800);
   const t = await q.evaluate(() => window.__city.api.traffic.time); await q.waitForTimeout(1500); say(t === await q.evaluate(() => window.__city.api.traffic.time) && await q.isVisible('.mode [data-traffic]'), 'reduced motion: cars stand still until asked'); await q.close();
+}
+{ // The credits are the last line of the page and never float. Nothing loads from YouTube before a visitor presses play.
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), outside = []; p.on('request', (r) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()); });
+  await p.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ body: '<title>video</title>', contentType: 'text/html' }));
+  await p.goto(base + '/'); say(await p.evaluate(() => { const c = document.querySelector('.credits'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'static' && /Maa- ja Ruumiamet.*OpenStreetMap.*Overture/.test(c.textContent) && document.body.scrollHeight - r.bottom - scrollY < 40 && r.top > innerHeight; }), 'credits close the page and do not float');
+  await p.goto(base + '/work/'); await p.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; await i.decode(); } }); say(await p.evaluate(() => document.querySelectorAll('.cards img').length === 6), 'every project shows its image');
+  await p.goto(base + '/work/city-navigation-twin/'); const before = outside.length; await p.click('[data-video]'); await p.waitForSelector('iframe.video'); say(!before && outside.every((u) => u.startsWith('https://www.youtube-nocookie.com/embed/')) && outside.length > 0, 'videos load only after play is pressed'); await p.close();
 }
 { // The form reports success only on a confirmed reply.
   const p = await b.newPage(); let reply = { status: 503, body: '{"ok":false}' }, sent; await p.route('**/api/contact', (r) => { sent = r.request().postDataJSON(); r.fulfill({ contentType: 'application/json', ...reply }); });

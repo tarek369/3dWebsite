@@ -126,11 +126,11 @@ export async function createCity(canvas, { base = '/', small = false, onLost } =
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x4f94a1), 'ground', true));
+  await rest(); const ground = []; flat([[[-8000, -8000], [8000, -8000], [8000, 8000], [-8000, 8000]]], 0, ground); mesh(ground, patch(lambert(0x679cb4), 'ground', true));
   const layer = (color, list, y, fn, offset) => { const t = []; list.forEach((p) => fn(p, y, t)); return mesh(t, patch(lambert(color, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }), 'ground', true)); };
   const lawn = layer(0x6f8f78, city.green, .1, (p, y, t) => flat(p, y, t), -1);
-  layer(0x86b7bf, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
-  layer(0x2f6673, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
+  layer(0x98bfcf, [...city.plaza.map((p) => ({ flat: p })), ...city.road.filter((r) => r.w >= 7)], .15, (r, y, t) => r.flat ? flat(r.flat, y, t) : ribbon(r.p, r.w + 6, y, t), -1.5);
+  layer(0x3f6b80, city.road, .2, (r, y, t) => ribbon(r.p, r.w, y, t), -2);
   layer(0xf2f5f8, city.crossing, .24, zebra, -2.6);
   const waterMesh = layer(0x244058, city.water, .3, (p, y, t) => flat(p, y, t), -3);
   waterMesh.material = patch(lambert(0x0f4f68, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'water');

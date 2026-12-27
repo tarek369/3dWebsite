@@ -2,10 +2,10 @@
    It answers { ok: true } only after Zoho has accepted the message.
 
    Environment variables, set in the Vercel project and never in the repository:
-   - ZOHO_SMTP_USER : mailbox that sends the enquiries, e.g. info@3dxenon.com
+   - ZOHO_SMTP_USER : mailbox that sends the enquiries, e.g. contact@3dxenon.com
    - ZOHO_SMTP_PASS : app-specific password for that mailbox
    - ZOHO_SMTP_HOST : outgoing server shown in Zoho Mail settings, e.g. smtppro.zoho.eu
-   - CONTACT_TO     : optional inbox for enquiries, info@3dxenon.com by default */
+   - CONTACT_TO     : optional inbox for enquiries, contact@3dxenon.com by default */
 const nodemailer = require('nodemailer');
 
 const LIMITS = { name: 100, email: 254, phone: 40, message: 5000 };
@@ -70,7 +70,7 @@ module.exports = async function handler(req, res) {
     });
     await transport.sendMail({
       from: { name: '3DXENON website', address: user },
-      to: process.env.CONTACT_TO || 'info@3dxenon.com',
+      to: process.env.CONTACT_TO || 'contact@3dxenon.com',
       replyTo: { name: fields.name, address: fields.email },
       subject: `Website enquiry from ${fields.name}`,
       text: `Name: ${fields.name}\nEmail: ${fields.email}\nPhone: ${fields.phone || '-'}\n\n${fields.message}\n`

@@ -27,7 +27,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/arrival-s.webp" /><img src="/stills/arrival.webp" alt={t.stills.arrival} width="1600" height="900" fetchpriority="high" /></picture>
     <div class="intro"><h1>{t.h1}</h1><p>{t.lead}</p><p class="acts"><a class="btn" href="#contact">{t.cta}</a><a class="btn quiet" href="#decide">{t.tryIt}</a></p></div>
     <div class="strip live-only"><label for="hero-hour">{t.hour}</label><output data-out="when" for="hero-hour" aria-live="off"></output><input id="hero-hour" type="range" min="0" max="23.75" step="0.25" data-bind="hour" /></div>
-    <p class="mode note"><span id="mode-text" role="status"></span> <button type="button" id="mode" class="link" hidden></button><span class="flow" hidden>{t.traffic.label}. <button type="button" class="link" data-traffic></button></span></p>
+    <p class="mode note"><span id="mode-text" role="status"></span> <button type="button" id="mode" class="link" hidden></button><span class="flow" hidden><button type="button" class="link" data-traffic></button></span></p>
   </section>
 
   <section class="scene" id="model" data-scene="time">
@@ -47,6 +47,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
         <div class="grow"><p class="field"><label for="day">{t.date} <output data-out="date" aria-live="off"></output></label><input id="day" type="range" min="0" max="364" data-bind="day" /></p>
           <p class="chips" role="group" aria-label={t.time.presets}>{[['dec', 12, 21], ['mar', 3, 20], ['jun', 6, 21], ['today', 0, 0]].map(([k, m, d]) => <button type="button" data-date={`${m}-${d}`}>{t.time[k]}</button>)}</p></div>
         <fieldset class="chips"><legend>{t.time.weather}</legend>{Object.entries(t.time.w).map(([k, v]) => <label><input type="radio" name="weather" value={k} checked={k === 'clear'} /><span>{v}</span></label>)}</fieldset>
+        <p class="flow note" hidden><button type="button" class="link" data-traffic></button></p>
       </div>
     </div>
   </section>
@@ -92,7 +93,6 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/contact-s.webp" /><img src="/stills/contact.webp" alt={t.stills.contact} width="1600" height="900" loading="lazy" /></picture>
     <div class="card wide-card"><h2>{t.contact.h}</h2><p>{t.contact.p}</p><Form lang={lang} attach /></div>
   </section>
-  <p class="legend">{t.legend}. <span class="flow" hidden><button type="button" class="link" data-traffic></button></span> © Maa- ja Ruumiamet 2026, OpenStreetMap, Overture Maps. <a href={pre + '/data/'}>{t.data}</a></p>
   {process.env.VERCEL_ENV === 'preview' && <SpeedTest />}
 </Base>
 <script>import '../city/app.js';</script>

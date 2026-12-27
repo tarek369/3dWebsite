@@ -2,4 +2,4 @@
 import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import { work, workPage as P } from '../content/work.js';
 const { lang } = Astro.props, t = home[lang], pre = lang === 'et' ? '/et' : '';
 ---
-<Base lang={lang} title={`${P[lang].h} | 3DXENON`} desc={P[lang].desc} path="/work/"><div class="page"><h1>{P[lang].h}</h1><p class="lead">{P[lang].p}</p><div class="cards">{work.map((w) => <a href={`${pre}/work/${w.slug}/`}><p>{w[lang].type}</p><h2>{w[lang].title}</h2><p>{w[lang].short}</p></a>)}</div></div></Base>
+<Base lang={lang} title={`${P[lang].h} | 3DXENON`} desc={P[lang].desc} path="/work/"><div class="page"><h1>{P[lang].h}</h1><p class="lead">{P[lang].p}</p><div class="cards">{work.map((w) => <a href={`${pre}/work/${w.slug}/`}><img src={`/work/${w.images[0].src}-s.webp`} alt="" width="760" height="507" loading="lazy" /><p>{w[lang].type}</p><h2>{w[lang].title}</h2><p>{w[lang].short}</p></a>)}</div></div></Base>
