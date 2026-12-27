@@ -79,7 +79,7 @@ for r in load('infrastructure'):
     d = g.project(p); a, b = g.interpolate(max(0, d - 2)), g.interpolate(min(g.length, d + 2))
     used.append(p); crossings.append([round(p.x * UNIT), round(p.y * UNIT), round(math.degrees(math.atan2(b.y - a.y, b.x - a.x))), w])
 
-json.dump({'unit': UNIT, 'lat': LAT, 'lon': LON, 'source': 'Overture Maps 2026-12-16.0', 'water': water, 'green': green, 'plaza': plaza, 'tree': pack(trees), 'lamp': pack(lamps), 'crossing': crossings, **lines}, open('public/city/tallinn.json', 'w'), separators=(',', ':'))
+json.dump({'unit': UNIT, 'lat': LAT, 'lon': LON, 'source': 'Overture Maps 2026-12-16.0', 'licence': '© OpenStreetMap contributors, ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/', 'water': water, 'green': green, 'plaza': plaza, 'tree': pack(trees), 'lamp': pack(lamps), 'crossing': crossings, **lines}, open('public/city/tallinn.json', 'w'), separators=(',', ':'))
 
 print('trees', len(trees), 'lamps', len(lamps), 'crossings', len(crossings), 'plazas', len(plaza))
 print('water', len(water), 'green', len(green), {k: len(v) for k, v in lines.items()})

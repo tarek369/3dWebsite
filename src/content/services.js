@@ -1,8 +1,8 @@
 // Service pages keep their old URLs, titles and descriptions in English.
-const S = (slug, work, en, et) => ({ slug, work, en, et });
+const S = (slug, work, image, en, et) => ({ slug, work, image, en, et });
 const p = (title, desc, h, short, intro, items, who, faq) => ({ title, desc, h, short, intro, items, who, faq });
 export const services = [
-  S('urban-infrastructure-digital-twins', 'city-navigation-twin',
+  S('urban-infrastructure-digital-twins', 'city-navigation-twin', 'service3',
     p('Urban & Infrastructure Digital Twin Services | 3DXENON', 'Accurate digital twins of urban environments and infrastructure for simulation, planning and monitoring — GIS-aligned city models built for decision-making, not just display.', 'Urban & Infrastructure Digital Twins', 'City models built on real coordinates, so you can test a proposal against what exists.',
       'A digital twin is a working model of a real place. Because it is built on real coordinates, you can ask it questions: what changes if this street closes, if that building goes up, if the season turns.',
       [['City models aligned to GIS', 'Terrain, buildings and infrastructure placed on real coordinates.'], ['Scenario comparison', 'Your proposal next to the existing condition, in the same model.'], ['Monitoring views', 'Model views driven by data feeds, where you have them.'], ['Consultation media', 'Animations and interactive views that explain a proposal to the public.']],
@@ -13,7 +13,7 @@ export const services = [
       [['GIS-iga joondatud linnamudelid', 'Maastik, hooned ja taristu päris koordinaatidel.'], ['Stsenaariumide võrdlus', 'Sinu ettepanek olemasoleva olukorra kõrval samas mudelis.'], ['Seirevaated', 'Mudeli vaated, mida juhivad andmevood, kui need on olemas.'], ['Kaasamise materjalid', 'Animatsioonid ja interaktiivsed vaated, mis selgitavad ettepanekut avalikkusele.']],
       'Omavalitsused, linnaplaneerijad, taristu haldajad ja konsultandid, kes peavad enne raha kulutamist valikuid kaaluma.',
       [['Mille poolest erineb digikaksik 3D-mudelist?', '3D-mudel näitab, milline miski välja näeb. Digikaksik on seotud päris koordinaatide ja andmetega ning suudab koha kohta küsimustele vastata.'], ['Milliseid lähteandmeid kasutate?', 'GIS-andmeid, mõõdistus- ja maastikuandmeid, võimalusel CAD-i ja BIM-i ning andurite andmeid, kui kaksik peab näitama praegust olukorda.'], ['Kas muudatusi saab võrrelda tänase olukorraga?', 'Jah. Stsenaariumid luuakse samas keskkonnas olemasoleva olukorraga, nii et võrdlus on aus.']])),
-  S('architectural-3d-visualization', 'open-plan-office',
+  S('architectural-3d-visualization', 'open-plan-office', 'work2',
     p('Architectural 3D Visualization Services | 3DXENON', 'Photoreal architectural 3D visualization, walkthroughs and media production for architects, developers and real estate teams. Estonia-based studio working across the EU and Middle East.', 'Architectural 3D Visualization & Media Production', 'Stills, walkthroughs and light studies that show a building before construction starts.',
       'We make images and films of buildings that do not exist yet, showing their light, materials and surroundings clearly enough for people outside the design team to judge them.',
       [['Still images', 'High-resolution exteriors and interiors for planning, investors and marketing.'], ['Animated walkthroughs', 'Camera moves that explain sequence and scale.'], ['Light and season studies', 'Day, season and weather versions from one model, so options compare directly.'], ['Presentation media', 'Boards, loops and short cuts from the same assets.']],
@@ -24,7 +24,7 @@ export const services = [
       [['Pildid', 'Suure eraldusvõimega välis- ja sisevaated planeeringuks, investoritele ja turunduseks.'], ['Animeeritud ringkäigud', 'Kaameraliikumised, mis selgitavad ruumide järgnevust ja mõõtkava.'], ['Valguse ja aastaaegade uuringud', 'Päeva, aastaaja ja ilma versioonid ühest mudelist, otse võrreldavad.'], ['Esitlusmaterjalid', 'Tahvlid, korduvad klipid ja lühivideod samast materjalist.']],
       'Arhitektuuribürood, arendajad, kinnisvarameeskonnad ja konkursitööd.',
       [['Mida on alustamiseks vaja?', 'Kõike, mis on olemas: CAD- või BIM-failid, visandid, fotod krundist, materjalinäited. Piisab ka 2D-joonistest, kuid mudel lühendab ajakava.'], ['Kas hoonet saab näidata eri aastaaegadel ja valguses?', 'Jah. Päevavalguse, aastaaja ja ilma versioonid tehakse samast stseenist.'], ['Millised failid me saame?', 'Suure eraldusvõimega pildid, videod ja lühemad klipid. Lähtefailid anname soovi korral üle.']])),
-  S('interactive-3d-web-experiences', 'real-time-city-vr',
+  S('interactive-3d-web-experiences', 'real-time-city-vr', 'service6',
     p('Interactive 3D & WebGL Development | 3DXENON', 'Interactive WebGL experiences, real-time 3D product demos and browser-based configurators built to run without plugins on desktop and mobile.', 'Interactive 3D & Web Experiences', 'Real-time 3D that runs in the browser, like the model on our homepage.',
       'Real-time 3D that opens in a browser with nothing to install. Our homepage is an example: a district of Tallinn you can light, look under and build in.',
       [['WebGL scenes', '3D scenes prepared to load quickly and run on phones.'], ['Configurators', 'Finishes, layouts and variants that update as you choose.'], ['Embedded viewers', 'Self-contained viewers that fit into an existing page.'], ['Browser applications', 'Tools where the 3D scene is the interface.']],
@@ -35,7 +35,7 @@ export const services = [
       [['WebGL-i stseenid', '3D-stseenid, mis laadivad kiiresti ja töötavad telefonis.'], ['Konfiguraatorid', 'Viimistlus, planeering ja variandid muutuvad valiku järgi.'], ['Lehele lisatavad vaaturid', 'Iseseisvad vaaturid, mis sobivad olemasolevale lehele.'], ['Brauserirakendused', 'Tööriistad, mille kasutajaliides ongi 3D-stseen.']],
       'Tootjad, kinnisvaraarendajad ja avalik sektor, kelle teemat on lihtsam uurida kui kirjeldada.',
       [['Kas külastaja peab midagi paigaldama?', 'Ei. Kõik töötab brauseris, nii arvutis kui ka telefonis.'], ['Kas see töötab telefonis?', 'Jah. Geomeetria ja tekstuuride maht arvestatakse sihtseadme, mitte tööjaama järgi.'], ['Kas seda saab siduda meie praeguse lehega?', 'Jah. Vaaturid ja konfiguraatorid saab lisada olemasolevale lehele.']])),
-  S('energy-environmental-analytics', 'city-navigation-twin',
+  S('energy-environmental-analytics', 'city-navigation-twin', 'service4',
     p('Energy & Environmental Analytics for the Built Environment | 3DXENON', 'Data-driven energy efficiency analysis, emissions monitoring and sustainability reporting, integrated with solar and environmental simulation on 3D and digital-twin models.', 'Energy & Environmental Analytics', 'Sun, shade and energy studied on the same geometry used for design.',
       'Analysis that uses the same geometry as the design: how much sun a site gets, how options compare, and what to show in a planning submission.',
       [['Sun and shade studies', 'Seasonal and yearly exposure across a site or facade.'], ['Energy comparison', 'Design options compared on the same basis.'], ['Emissions views', 'Reporting views built from operational and sensor data.'], ['Reporting material', 'Outputs prepared for planning submissions and stakeholders.']],
@@ -46,7 +46,7 @@ export const services = [
       [['Päikese ja varju uuringud', 'Krundi või fassaadi valgustatus aastaaegade ja aasta lõikes.'], ['Energia võrdlus', 'Projektivariandid samadel alustel võrreldes.'], ['Heitkoguste vaated', 'Aruandlusvaated kasutus- ja anduriandmete põhjal.'], ['Aruandematerjalid', 'Väljundid planeeringu taotlusteks ja huvirühmadele.']],
       'Planeerijad, arhitektid ja varahaldurid, kes vajavad tõendeid piisavalt vara, et projekti veel muuta.',
       [['Millal peaks alustama?', 'Võimalikult vara. Mida hiljem analüüs valmib, seda raskem on projekti muuta.'], ['Kas töötate olemasoleva mudeliga?', 'Jah, kui selle geomeetria sobib.'], ['Mida me saame?', 'Päikese ja varju uuringud, variantide võrdlused ja aruandlusvaated.']])),
-  S('ai-urban-intelligence-iot', 'city-navigation-twin',
+  S('ai-urban-intelligence-iot', 'city-navigation-twin', 'service1',
     p('AI Urban Intelligence & Smart City IoT Management | 3DXENON', 'AI-powered urban analytics, IoT sensor integration and centralised management for smart-city systems — connecting live data to a spatial model planners can actually read.', 'AI Urban Intelligence & IoT Management', 'Sensor data placed on a map of the city, where people can read it.',
       'Sensor networks produce more data than anyone reads. We connect it to a spatial model so an operator can see where something is happening, not only that it is.',
       [['Sensor integration', 'Device feeds brought into one spatial model.'], ['Pattern detection', 'Indicators derived from several sources together.'], ['One management view', 'A single interface across systems split by vendor.'], ['Spatial dashboards', 'Conditions shown on the model itself, not only in a chart.']],
@@ -57,7 +57,7 @@ export const services = [
       [['Andurite liidestamine', 'Seadmete andmevood ühes ruumilises mudelis.'], ['Mustrite leidmine', 'Näitajad, mis tuletatakse mitmest allikast korraga.'], ['Üks haldusvaade', 'Ühine liides eri tarnijate süsteemidele.'], ['Ruumilised töölauad', 'Olukord mudelil endal, mitte ainult graafikul.']],
       'Targa linna programmid, taristu haldajad ja omavalitsused, kellel on mitme tarnija andurid.',
       [['Kas peame oma andurid välja vahetama?', 'Ei. Töö seisneb olemasolevate andmevoogude ühte mudelisse toomises.'], ['Mida tehisintellekt teeb?', 'Otsib ühendatud andmevoogudest mustreid, et haldur näeks olukorda, mitte toorandmeid.'], ['Kas see sobib digikaksiku peale?', 'Jah, ja enamasti peakski. Just ruumiline mudel teeb andmed loetavaks.']])),
-  S('virtual-reality-production', 'real-time-city-vr',
+  S('virtual-reality-production', 'real-time-city-vr', 'work54',
     p('VR & AR Production for Training and Marketing | 3DXENON', 'Interactive virtual and augmented reality experiences for training, simulation and marketing — immersive environments built from the same models used for visualization.', 'Virtual Reality & Immersive Experience Production', 'Places people can stand in before they exist, or practise in safely.',
       'VR and AR built from the same models as our visualization work, for places that do not exist yet or are unsafe to visit.',
       [['VR environments', 'Walkthroughs prepared for headsets.'], ['Training and simulation', 'Procedures rehearsed in a controlled, repeatable setting.'], ['AR overlays', 'Proposed geometry lined up with the real site.'], ['Showroom pieces', 'Event and sales experiences visitors can move through.']],

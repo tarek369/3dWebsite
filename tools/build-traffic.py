@@ -185,7 +185,7 @@ def pack(c):
 
 # edges: [from, to, rank, one-way, x0, y0, dx, dy, ...]; signals: node to controller; bans: [edge, edge] turns
 # tram: [from, to, [stops], x0, y0, ...]; walk and bike: paths [from, to, x0, y0, ...] and the places where they cross a street
-json.dump({'unit': UNIT, 'source': 'Overture Maps 2026-12-16.0', 'nodes': len(ids), 'signals': control, 'bans': bans, 'tram': {'nodes': len(tram_no), 'edges': [[a, b, h, *pack(l.coords)] for a, b, l, h in tram]},
+json.dump({'unit': UNIT, 'source': 'Overture Maps 2026-12-16.0', 'licence': '© OpenStreetMap contributors, ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/', 'nodes': len(ids), 'signals': control, 'bans': bans, 'tram': {'nodes': len(tram_no), 'edges': [[a, b, h, *pack(l.coords)] for a, b, l, h in tram]},
            'walk': {'nodes': walk_n, 'edges': [[a, b, *pack(l.coords)] for a, b, l in walk], 'cross': meets(walk)},
            'bike': {'nodes': bike_n, 'edges': [[a, b, *pack(l.coords)] for a, b, l in bike], 'cross': meets(bike)},
            'edges': [[ids[e[0]], ids[e[1]], e[2], e[3], *pack(l.simplify(.3).coords)] for e, l in zip(raw, lines)]},

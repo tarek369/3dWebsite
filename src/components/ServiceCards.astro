@@ -1,0 +1,6 @@
+---
+// Six equal cards. Each picture comes from the previous site.
+import { services } from '../content/services.js';
+const { lang, level: H = 'h2' } = Astro.props, pre = lang === 'et' ? '/et' : '';
+---
+<div class="cards services">{services.map((s) => <a href={`${pre}/services/${s.slug}/`}><img src={`/work/${s.image}-s.webp`} alt="" width="760" height="507" loading="lazy" /><H>{s[lang].h}</H><p>{s[lang].short}</p></a>)}</div>

@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = {
   arrival: ['arrival', '2026-12-21', 13.5], dec: ['time', '2026-12-21', 13.5], mar: ['time', '2026-03-20', 13.5], jun: ['time', '2026-06-21', 13.5],
-  below: ['below', '2026-12-21', 13.5], decide: ['decide', '2026-12-26', 13.25], contact: ['contact', '2026-12-21', 16.1], dusk: ['dusk', '2026-12-21', 15.9],
+  below: ['below', '2026-12-21', 13.5], ride: ['ride', '2026-06-21', 15], decide: ['decide', '2026-12-26', 13.25], contact: ['contact', '2026-12-21', 16.1], dusk: ['dusk', '2026-12-21', 15.9],
 };
 const only = process.argv.slice(2); mkdirSync('public/stills', { recursive: true });
 const run = async (small) => {
@@ -19,7 +19,7 @@ const run = async (small) => {
     const url = await p.evaluate(({ scene, d, t, small }) => {
       const c = window.__city, a = c.api, [y, m, day] = d.split('-').map(Number); c.st.date = { y, m, d: day }; c.st.hour = t; c.light();
       a.setLens(scene === 'below' ? c.st.lens : null); a.setBlock(scene === 'decide' ? c.st.block : null); a.setPin(scene === 'decide' ? [385.4, 196.6, 10] : null);
-      const q = scene === 'dusk' ? { eye: [330, 95, -40], at: [-80, 30, -250], fov: 40 } : c.POSES[scene]; a.setCamera(small ? { ...q, shift: scene === 'arrival' ? [0, .16] : [0, 0] } : q); a.render(0); return a.canvas.toDataURL('image/png');
+      const q = scene === 'dusk' ? { eye: [330, 95, -40], at: [-80, 30, -250], fov: 40 } : scene === 'ride' ? { ...c.POSES.ride, ...c.ride(172) } : c.POSES[scene]; a.setCamera(small ? { ...q, shift: scene === 'arrival' ? [0, .16] : [0, 0] } : q); a.render(0); return a.canvas.toDataURL('image/png');
     }, { scene, d, t, small });
     const py = `import sys,io,base64\nfrom PIL import Image\ni=Image.open(io.BytesIO(base64.b64decode(sys.stdin.read()))).convert('RGB').resize((${w},${h}),Image.LANCZOS)\ni.save('public/stills/${name}${small ? '-s' : ''}.webp',quality=${small ? 58 : 68},method=6)\n${name === 'arrival' && !small ? "i.crop((0,30,1600,870)).resize((1200,630)).save('public/stills/og.jpg',quality=82)" : ''}`;
     execFileSync('python3', ['-c', py], { input: url.split(',')[1] });

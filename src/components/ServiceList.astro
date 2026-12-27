@@ -1,5 +1,5 @@
 ---
-import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import { services } from '../content/services.js';
-const { lang } = Astro.props, t = home[lang], pre = lang === 'et' ? '/et' : '';
+import Base from '../layouts/Base.astro'; import { home } from '../content/home.js'; import ServiceCards from './ServiceCards.astro';
+const { lang } = Astro.props, t = home[lang];
 ---
-<Base lang={lang} title={`${t.nav.services} | 3DXENON`} desc={t.services.p} path="/services/"><div class="page"><h1>{t.services.h}</h1><p class="lead">{t.services.p}</p><div class="cards">{services.map((s) => <a href={`${pre}/services/${s.slug}/`}><h2>{s[lang].h}</h2><p>{s[lang].short}</p></a>)}</div></div></Base>
+<Base lang={lang} title={`${t.nav.services} | 3DXENON`} desc={t.services.p} path="/services/"><div class="page"><h1>{t.services.h}</h1><p class="lead">{t.services.p}</p><ServiceCards lang={lang} /></div></Base>

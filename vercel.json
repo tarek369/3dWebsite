@@ -94,6 +94,16 @@
       "permanent": true
     },
     {
+      "source": "/data/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/et/data/",
+      "destination": "/et/",
+      "permanent": false
+    },
+    {
       "source": "/index.html",
       "destination": "/",
       "permanent": true

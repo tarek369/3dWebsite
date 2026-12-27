@@ -1,8 +1,8 @@
 :root{--paper:#d8e9ea;--veil:216 233 234;--glass:rgb(255 255 255/.7);--edge:rgb(255 255 255/.6);--field:#fff;--line:rgb(9 48 60/.22);--rule:#4f7580;--ink:#082f3b;--mute:#2c4d57;--signal:#ff7a40;--focus:#0a4a9c;--pad:clamp(20px,4vw,64px);color-scheme:light}
 /* The theme colour is petrol: the pale buildings stand out against it, and so does the orange. */
 .home,.foot,.cards a{--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
-/* The top bar has a colour of its own: warm sand, at any hour. */
-.top{--paper:#f3e6d0;--veil:243 230 208;--ink:#082f3b;--focus:#0a4a9c;color:var(--ink)}
+/* The top bar is a slightly darker petrol, at any hour. */
+.top{--paper:#0d4857;--veil:13 72 87;--ink:#fff;--focus:#ffe0b0;color:var(--ink)}
 /* After dark, whatever lies on the city turns dark with it. */
 .night.live .home :is(.scene,[id=tags]){--paper:#071320;--veil:7 19 32;--glass:rgb(7 19 32/.66);--edge:rgb(160 195 225/.2);--field:rgb(255 255 255/.94);--line:rgb(200 220 240/.22);--rule:#8299b0;--ink:#eef4fa;--mute:#c3d1de;--hot:#ff9462;--day:#ffe0b0;--ring:#2d4c6b;--focus:#ffe0b0;color:var(--ink)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -55,8 +55,6 @@ fieldset{border:0}legend{font-size:.875rem;color:var(--mute);margin-bottom:6px}
 #wipe{position:fixed;top:0;bottom:0;width:2px;background:#fff;z-index:0;pointer-events:none}#wipe[hidden]{display:none}
 .compare{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:.875rem;line-height:1.35}.compare strong{display:block;margin-top:8px}.compare img{aspect-ratio:1;object-fit:cover}
 .solid{position:relative;z-index:2;background:var(--paper);padding:clamp(64px,8vw,110px) var(--pad) clamp(48px,6vw,80px)}.inner{max-width:1180px;margin:auto}.lead{font-size:1.25rem;max-width:42rem;margin-top:16px}
-.offers{display:grid;grid-template-columns:1.6fr 1fr;gap:clamp(24px,4vw,64px);margin:56px 0}.offers a{text-decoration:none}.offers h3{font-size:clamp(1.6rem,3vw,2.6rem)}.offers a+a h3{font-size:clamp(1.4rem,2vw,1.75rem)}.offers a{display:flex;flex-direction:column}.offers img{width:100%;height:clamp(200px,24vw,320px);object-fit:cover;margin-bottom:18px}.offers p{margin-top:10px;color:var(--mute);max-width:32rem}.offers a:hover h3{text-decoration:underline;text-decoration-thickness:2px}
-.also{font-size:1.0625rem;margin-bottom:8px}.more li{display:grid;grid-template-columns:1fr 1.3fr;gap:6px 32px;border-top:1px solid var(--line);padding:14px 0}.more span{color:var(--mute)}
 .form{display:grid;gap:14px}.form input:not([type=checkbox]),.form textarea{width:100%;font:inherit;color:#082f3b;background:var(--field);border:1px solid var(--rule);border-radius:2px;padding:10px 12px}.form textarea{resize:vertical;display:block}.form [aria-invalid=true]{border-color:#b3261e}
 .error:not(:empty){display:block;color:var(--bad,#a01c15);font-size:.9rem;margin-top:4px}.trap{position:absolute;left:-9999px}.check{display:flex;gap:10px;align-items:center}.check input{width:22px;height:22px;accent-color:#12596a}.form .btn{justify-self:start}.status:empty{display:none}.status{padding:10px 14px;border-left:3px solid #b3261e;background:var(--field)}.status.good{border-color:#12805c}
 .foot{display:flex;flex-wrap:wrap;gap:32px clamp(32px,8vw,120px);padding:56px var(--pad) 24px;background:#0b4351;border-top:1px solid var(--line)}.foot a{display:inline-block;padding:2px 0}.foot .credits{flex-basis:100%;border-top:1px solid var(--line);padding-top:16px;font-size:.8125rem;color:var(--mute)}
@@ -66,20 +64,22 @@ fieldset{border:0}legend{font-size:.875rem;color:var(--mute);margin-bottom:6px}
 .cover{margin-top:48px;width:100%;border-radius:8px}.cover+.split,.videos+.split{margin-top:56px}.gallery{columns:2;column-gap:20px;margin-top:24px}.gallery img{width:100%;margin-bottom:20px;border-radius:8px;break-inside:avoid}
 .videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;margin-top:20px}.videos .note{grid-column:1/-1}.video{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#12596a;color:#fff;text-decoration:none;font-weight:600}.video:hover{background:#0b4351}
 @media(max-width:800px){.gallery{columns:1}}
+.services h2,.services h3{font-size:1.3rem;margin:0 0 8px}.home .cards a{background:#0b4351}.home .cards a:hover{background:#093a47}.cards a:hover h3{text-decoration:underline}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line)}.scroll{overflow-x:auto}
 @media(max-width:800px){
  .wide{display:none}.hero{--shade:linear-gradient(rgb(var(--veil)/.9),rgb(var(--veil)/.7) 46%,transparent 62%)}.hero{padding-top:104px;padding-bottom:170px}.intro p{margin-top:14px;font-size:1.0625rem}
  .live .scene:not(.hero){padding-top:58vh;padding-bottom:12vh;align-items:flex-start}.scene:not(.hero){padding:52vh var(--pad) 48px;min-height:0;align-items:flex-start}.still{bottom:auto;height:62vh}.hero .still{height:100%}
-.offers,.split{grid-template-columns:1fr}.more li{grid-template-columns:1fr}.strip{bottom:92px}.offers{margin:40px 0}
+.split{grid-template-columns:1fr}.strip{bottom:92px}
 }
 /* Phones: the model stays in view above the text while its controls are used. The text scrolls behind it. */
 @media(max-width:800px) and (min-height:560px){
  .live #city{transition:opacity .7s,clip-path .5s;clip-path:inset(0)}
- .live body:is([data-at=time],[data-at=below],[data-at=decide]) #city{z-index:3;clip-path:inset(0 0 calc(100% - 44svh) 0)}
- .live body:is([data-at=time],[data-at=below],[data-at=decide]) :is(#wipe,#tags){z-index:4;bottom:auto;height:44svh}
- .live .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]){padding-top:calc(44svh - 58px);padding-bottom:6vh}
- .live :is([data-scene=time],[data-scene=below],[data-scene=decide]) :is(a,button,input,[tabindex]){scroll-margin-top:calc(44svh + 40px);scroll-margin-bottom:24px}
+ .live body:is([data-at=time],[data-at=ride],[data-at=below],[data-at=decide]) #city{z-index:3;clip-path:inset(0 0 calc(100% - 44svh) 0)}
+ .live body:is([data-at=time],[data-at=ride],[data-at=below],[data-at=decide]) :is(#wipe,#tags){z-index:4;bottom:auto;height:44svh}
+ .live .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]){padding-top:calc(44svh - 58px);padding-bottom:6vh}
+ .live :is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]) :is(a,button,input,[tabindex]){scroll-margin-top:calc(44svh + 40px);scroll-margin-bottom:24px}
 }
+@media(max-width:800px) and (min-height:560px) and (prefers-reduced-motion:no-preference){.live .scene[data-scene=ride]{min-height:190vh}.live [data-scene=ride] .stage{position:sticky;top:calc(44svh + 8px)}}
 @media(max-width:800px) and (min-height:560px) and (prefers-reduced-motion:reduce){.live #city{transition:none}}
 [data-out=streets]:empty{display:none}
 /* Text card and control bar: see-through, blurred, and as small as their content allows. */
@@ -99,7 +99,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 }
 /* On a tall enough window the card stays at the top and the bar at the bottom while the scene is on screen. */
 @media(min-width:801px) and (min-height:640px){
- .live .scene:has(.stage){min-height:165vh;align-items:stretch;padding-block:0}
+ .live .scene:has(.stage){min-height:165vh;align-items:stretch;padding-block:0}.live .scene[data-scene=ride]{min-height:260vh}
  .live .stage{position:sticky;top:64px;height:calc(100vh - 64px);justify-content:space-between;padding:22px 0 42px}
 }
 
@@ -107,6 +107,6 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 @media(max-width:800px){.pair{grid-template-columns:1fr;flex-basis:100%}#dial{width:150px}.stage{gap:12px}.card{width:100%}}
 /* On phones these three scenes show the model above and plain page below, so they keep the page colours at any hour. */
 @media(max-width:800px) and (min-height:560px){
- .live .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]) :is(.card,.dock){background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0;padding-block:8px}
- .night.live .home .scene:is([data-scene=time],[data-scene=below],[data-scene=decide]){--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
+ .live .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]) :is(.card,.dock){background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding-inline:0;padding-block:8px}
+ .night.live .home .scene:is([data-scene=time],[data-scene=ride],[data-scene=below],[data-scene=decide]){--paper:#12596a;--veil:18 89 106;--glass:rgb(12 74 89/.78);--edge:rgb(255 255 255/.28);--field:rgb(255 255 255/.94);--line:rgb(255 255 255/.26);--rule:#a9ccd3;--ink:#fff;--mute:#deeef0;--hot:#ffc4a3;--bad:#ffd9d2;--day:#ffd36b;--ring:rgb(255 255 255/.3);--focus:#ffe0b0;color:var(--ink)}
 }

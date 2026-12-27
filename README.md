@@ -22,4 +22,4 @@ See [CLAUDE.md](CLAUDE.md) for how the code is organised.
 - Set `ZOHO_SMTP_HOST`, `ZOHO_SMTP_USER` and `ZOHO_SMTP_PASS` in Vercel, or the enquiry form reports an error to visitors.
 - Have a native speaker check the Estonian in `src/content/`.
 
-The model uses OpenStreetMap and Overture Maps data under ODbL. Sources and licences are listed on the site at `/data/`.
+The model uses OpenStreetMap and Overture Maps data under ODbL. The credit line in the footer names the sources, and `public/licences.txt` holds the licence notices.

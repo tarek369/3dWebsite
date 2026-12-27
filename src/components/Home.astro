@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Form from './Form.astro';
+import ServiceCards from './ServiceCards.astro';
 import SpeedTest from './SpeedTest.astro';
 import { home } from '../content/home.js';
 import { services } from '../content/services.js';
@@ -52,6 +53,15 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
     </div>
   </section>
 
+  <section class="scene" data-scene="ride">
+    <picture class="still"><source media="(max-width:800px)" srcset="/stills/ride-s.webp" /><img src="/stills/ride.webp" alt={t.stills.ride} width="1600" height="900" loading="lazy" /></picture>
+    <div class="stage">
+      <div class="card"><h2>{t.ride.h}</h2><p>{t.ride.p}</p><p class="note">{t.ride.note}</p></div>
+      <div class="dock live-only"><p class="field grow"><label for="ride-hour">{t.hour} <output data-out="when" for="ride-hour" aria-live="off"></output></label><input id="ride-hour" type="range" min="0" max="23.75" step="0.25" data-bind="hour" /></p>
+        <p class="flow note" hidden><button type="button" class="link" data-traffic></button></p></div>
+    </div>
+  </section>
+
   <section class="scene" data-scene="below">
     <picture class="still"><source media="(max-width:800px)" srcset="/stills/below-s.webp" /><img src="/stills/below.webp" alt={t.stills.below} width="1600" height="900" loading="lazy" /></picture>
     <div class="stage">
@@ -83,8 +93,7 @@ const strings = { lang, below: t.time.below, failed: t.failed, still: t.still, s
 
   <section class="solid" id="services" data-scene="contact">
     <div class="inner"><h2>{t.services.h}</h2><p class="lead">{t.services.p}</p>
-      <div class="offers">{services.slice(0, 2).map((s, i) => <a href={`${pre}/services/${s.slug}/`}><img src={`/stills/${i ? 'dusk' : 'decide'}.webp`} alt="" width="1600" height="900" loading="lazy" /><h3>{i ? t.services.second : t.services.first}</h3><p>{s[lang].short}</p></a>)}</div>
-      <h3 class="also">{t.services.more}</h3><ul class="more">{services.slice(2).map((s) => <li><a href={`${pre}/services/${s.slug}/`}>{s[lang].h}</a><span>{s[lang].short}</span></li>)}</ul>
+      <ServiceCards lang={lang} level="h3" />
       <p class="onward"><a class="btn quiet" href={pre + '/work/'}>{t.services.work}</a></p>
     </div>
   </section>

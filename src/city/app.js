@@ -20,6 +20,7 @@ if (['clear', 'overcast', 'snow', 'fog'].includes(q.get('w'))) st.weather = q.ge
 const POSES = {
   arrival: { eye: [620, 330, 980], at: [-60, 10, -20], fov: 30, shift: [.11, .12] },
   time: { eye: [330, 640, 830], at: [40, 0, -70], fov: 34, shift: [.1, -.05] },
+  ride: { eye: [-30, 1.75, -200], at: [-28, 2.6, -175], fov: 58, shift: [.06, .1] },
   below: { eye: [170, 250, 470], at: [75, 0, 160], fov: 38, shift: [.08, -.06] },
   decide: { eye: [560, 330, 420], at: [330, 10, -110], fov: 36, shift: [.08, -.04] },
   contact: { eye: [560, 520, 1450], at: [0, 0, -60], fov: 32, shift: [-.13, .04] },
@@ -62,7 +63,7 @@ function reroute() {
 }
 /** Show whether traffic is moving on every control that starts or stops it. */
 function pace() { const ready = !!city?.traffic; for (const b of $$('[data-traffic]')) { b.textContent = st.traffic ? S.pause : S.play; b.parentElement.hidden = !(ready && live); } }
-const setTraffic = (on) => { st.traffic = on; pace(); wake(); };
+const setTraffic = (on) => { st.traffic = on; if (on && scene !== 'decide') city?.setClouds(true); pace(); wake(); };
 /** The model is hidden behind the services section, so nothing needs to move. */
 const covered = () => { const r = $('#services').getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; };
 const solid = () => { const ring = geo.blockRing(st.block), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return { h: st.block.h, base: 0, rings: [ring], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; };
@@ -103,28 +104,42 @@ function target() {
   const A = pose(a.dataset.scene), B = pose(b.dataset.scene), k = calm.matches ? Math.round(t) : t, m = (u, v) => u.map((x, j) => x + (v[j] - x) * k);
   const next = (t < .5 ? a : b).dataset.scene;
   if (next !== scene) { scene = next; st.view = false; $('#view').setAttribute('aria-pressed', 'false'); $('#view').textContent = S.view; onScene(); }
+  // Down to the street and up again: the camera arrives above the street first and then sinks, so it never passes through a building.
+  if (k > 0 && k < 1 && (a.dataset.scene === 'ride') !== (b.dataset.scene === 'ride')) { const down = b.dataset.scene === 'ride', u = down ? 1 - (1 - k) ** 3 : k ** 3, v = down ? k ** 1.6 : 1 - (1 - k) ** 1.6, w = (p, q) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * v, p[2] + (q[2] - p[2]) * u]; return { eye: w(A.eye, B.eye), at: m(A.at, B.at), fov: A.fov + (B.fov - A.fov) * k, shift: m(A.shift, B.shift) }; }
   return { eye: m(A.eye, B.eye), at: m(A.at, B.at), fov: A.fov + (B.fov - A.fov) * k, shift: m(A.shift, B.shift) };
 }
+/** The ride: it rolls on by itself at an easy pace, and scrolling through the scene moves the rider further along. */
+const START = 60, PACE = 4.6; let ride, trip = 0, speed = 0;
+const along = () => { const s = $('[data-scene=ride]'); return Math.min(1, Math.max(0, (scrollY - s.offsetTop) / Math.max(1, s.offsetHeight - innerHeight))) * 130; };
 function pose(k) {
   let p = POSES[k];
+  if (k === 'ride') p = { ...p, ...ride(START + trip + (calm.matches ? 0 : along())) };
   if (k === 'decide' && st.view) { const [x, y, z] = WINDOW.p; p = { eye: [x, z, -y], at: [st.block.x, Math.max(18, st.block.h * .42), -st.block.y], fov: 62, shift: p.shift }; }
   if (k === 'contact' && small.matches) p = { ...p, eye: [420, 420, 1050] };
   return small.matches ? { ...p, shift: k === 'arrival' ? [0, .16] : [0, -.24] } : p;
 }
-function onScene() { city.setLens(scene === 'below' ? st.lens : null); proposal(); document.body.dataset.at = scene; }
+function onScene() { city.setClouds(scene !== 'decide' && st.traffic, !st.traffic); city.setLens(scene === 'below' ? st.lens : null); proposal(); document.body.dataset.at = scene; }
+
+/** The view glides slowly from side to side over the city, except where the visitor points at the model. */
+let glide = 0, room = 0;
+function sway(c, dt) {
+  glide += dt; const free = ['arrival', 'time', 'contact'].includes(scene) && !calm.matches; room += ((free ? 1 : 0) - room) * Math.min(1, dt * .8); if (room < .001) return c;
+  const a = .075 * Math.sin(glide * .11) * room, s = Math.sin(a), k = Math.cos(a), [x, y, z] = c.eye, dx = x - c.at[0], dz = z - c.at[2];
+  return { ...c, eye: [c.at[0] + dx * k - dz * s, y * (1 + .04 * Math.sin(glide * .083) * room), c.at[2] + dx * s + dz * k] };
+}
 
 function frame(t) {
   raf = 0; const driving = city.traffic && st.traffic && !covered(), pulse = t - beat; beat = t;
   // With nothing but traffic moving, phones draw every second frame to save battery.
   if (idle30 && small.matches && driving && t - last < 28) return wake();
-  const gap = t - last, dt = Math.min(.1, gap / 1000); last = t; const goal = target();
+  const gap = t - last, dt = Math.min(.1, gap / 1000); last = t; speed += ((scene === 'ride' && driving ? PACE : 0) - speed) * Math.min(1, dt * .9); if (speed < .02) speed = 0; trip += speed * dt; const goal = target();
   let moving = false;
   if (!cur || calm.matches) cur = goal; else {
     const k = 1 - Math.exp(-dt * 5); let d = 0;
     for (const key of ['eye', 'at', 'shift']) cur[key] = cur[key].map((v, i) => { const e = goal[key][i] - v; d += Math.abs(e) * (key === 'shift' ? 500 : 1); return v + e * k; });
     d += Math.abs(goal.fov - cur.fov) * 10; cur.fov += (goal.fov - cur.fov) * k; moving = d > .4;
   }
-  city.setCamera(cur);
+  city.setCamera(sway(cur, driving ? Math.min(.1, gap / 1000) : 0));
   if (reveal >= 0) { const v = reveal = Math.min(1, reveal + Math.min(dt, .05) / (scene === 'arrival' ? 4.4 : 1)); sunrise(v); city.setReveal(v < .5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2); if (v === 1) reveal = -1; else moving = true; }
   const snowing = city.snowing && !calm.matches && scene !== 'below';
   if (driving) city.drive(gap / 1000);
@@ -164,7 +179,7 @@ async function start(asked) {
       const [m, g] = await Promise.all([import('./scene.js'), import('./geo.js')]); geo = g;
       city = await m.createCity(canvas, { base: root.dataset.base || '/', small: small.matches, onLost: () => stop(S.failed) });
       if (matchMedia('(hover: none)').matches && !small.matches) dpr = Math.min(devicePixelRatio, 1.5); else dpr = Math.min(devicePixelRatio, small.matches ? 1.5 : 2);
-      city.resize(dpr); await city.compile();
+      ride = geo.rider(city.city.ride); city.resize(dpr); await city.compile();
     }
     live = true; root.classList.add('live'); $('#mode-text').textContent = ''; btn.textContent = S.stop; btn.hidden = false;
     if (calm.matches || scrollY > innerHeight * .6) city.setReveal(1); else { city.setReveal(0); reveal = 0; const from = dayInfo(st.date).rise + .3; if (!q.has('t') && !st.touched && st.hour > from + .5) { intro = { from, to: st.hour }; st.hour = from; } }
@@ -207,4 +222,4 @@ readouts(); proposal();
 const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)), saver = navigator.connection?.saveData;
 if (calm.matches || saver) { $('#mode-text').textContent = calm.matches ? S.still : ''; $('#mode').textContent = S.open; $('#mode').hidden = false; }
 else if (document.readyState === 'complete') idle(() => start()); else addEventListener('load', () => idle(() => start()), { once: true });
-window.__city = { get api() { return city; }, st, POSES, light, proposal, refresh: wake };
+window.__city = { get api() { return city; }, ride: (s) => ride(s), st, POSES, light, proposal, refresh: wake };
